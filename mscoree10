@@ -1,0 +1,685 @@
+<!DOCTYPE html>
+<html lang="az">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>MSCORE — Futbol Analiz, Statistika, xG & Kupon</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800;900&family=JetBrains+Mono:wght@600;700;800&display=swap" rel="stylesheet">
+  <script>
+    tailwind.config = {
+      theme: {
+        extend: {
+          fontFamily: {
+            sans: ['Inter', 'sans-serif'],
+            mono: ['JetBrains Mono', 'monospace'],
+          }
+        }
+      }
+    }
+  </script>
+  <style>
+    body {
+      background-color: #ECEFF4;
+      color: #0F172A;
+      padding-bottom: 84px;
+      overflow-x: hidden;
+    }
+    .card-box {
+      background: #FFFFFF;
+      border: 1px solid #D8DEE9;
+      box-shadow: 0 3px 12px rgba(15, 23, 42, 0.04);
+    }
+    .odd-btn.active {
+      background: #E11D48 !important;
+      color: #FFFFFF !important;
+      border-color: #BE123C !important;
+    }
+    .odd-btn.active span {
+      color: #FFE4E6 !important;
+    }
+    .no-scrollbar::-webkit-scrollbar { display: none; }
+    .no-scrollbar { -ms-overflow-style: none; scrollbar-width: none; }
+  </style>
+</head>
+<body class="antialiased">
+
+  <!-- Top Brand & Search Bar -->
+  <header class="sticky top-0 z-40 bg-white/95 backdrop-blur-md border-b border-slate-200">
+    <div class="max-w-5xl mx-auto px-3 sm:px-5 h-14 flex items-center justify-between gap-2.5">
+      <div onclick="switchTab('analiz')" class="flex items-center gap-2 cursor-pointer shrink-0">
+        <span class="font-black text-xl sm:text-2xl tracking-tight text-slate-900">M<span class="text-rose-600">SCORE</span></span>
+        <span class="text-[10px] font-mono font-bold bg-slate-100 text-slate-600 px-2 py-0.5 rounded-full border border-slate-200">06/12/2026</span>
+      </div>
+
+      <div class="flex-1 max-w-xs sm:max-w-sm relative">
+        <input id="searchInput" type="text" oninput="handleSearch(this.value)"
+          placeholder="Komanda və ya liqa axtar..."
+          class="w-full bg-slate-100 border border-slate-200 focus:bg-white focus:border-rose-500 rounded-xl px-3.5 py-1.5 text-xs text-slate-800 outline-none transition" />
+      </div>
+
+      <div class="flex items-center gap-1.5 shrink-0">
+        <button onclick="refreshSlate()" title="Oyunları və əmsalları yenilə"
+          class="px-2.5 py-1.5 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-bold transition">
+          ↻
+        </button>
+        <button onclick="openAdminDrawer()" class="px-2.5 py-1.5 rounded-xl bg-slate-900 hover:bg-slate-800 text-white text-xs font-bold transition">
+          + Oyun
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <main class="max-w-5xl mx-auto px-3 sm:px-5 pt-4 space-y-4">
+
+    <!-- League Filter Strip -->
+    <div id="leagueBar" class="flex items-center gap-1.5 overflow-x-auto no-scrollbar pb-0.5">
+      <button onclick="selectLeague('ALL')" data-lg="ALL" class="lg-pill px-3 py-1.5 rounded-full text-xs font-bold bg-rose-600 text-white whitespace-nowrap">Hamısı (20)</button>
+      <button onclick="selectLeague('Premyer Liqa')" data-lg="Premyer Liqa" class="lg-pill px-3 py-1.5 rounded-full text-xs font-semibold bg-white border border-slate-200 text-slate-700 whitespace-nowrap">Premyer Liqa</button>
+      <button onclick="selectLeague('Super Liqa')" data-lg="Super Liqa" class="lg-pill px-3 py-1.5 rounded-full text-xs font-semibold bg-white border border-slate-200 text-slate-700 whitespace-nowrap">Super Liqa</button>
+      <button onclick="selectLeague('La Liqa')" data-lg="La Liqa" class="lg-pill px-3 py-1.5 rounded-full text-xs font-semibold bg-white border border-slate-200 text-slate-700 whitespace-nowrap">La Liqa</button>
+      <button onclick="selectLeague('A Seriyası')" data-lg="A Seriyası" class="lg-pill px-3 py-1.5 rounded-full text-xs font-semibold bg-white border border-slate-200 text-slate-700 whitespace-nowrap">A Seriyası</button>
+      <button onclick="selectLeague('Bundesliqa')" data-lg="Bundesliqa" class="lg-pill px-3 py-1.5 rounded-full text-xs font-semibold bg-white border border-slate-200 text-slate-700 whitespace-nowrap">Bundesliqa</button>
+      <button onclick="selectLeague('Liqa 1')" data-lg="Liqa 1" class="lg-pill px-3 py-1.5 rounded-full text-xs font-semibold bg-white border border-slate-200 text-slate-700 whitespace-nowrap">Liqa 1</button>
+      <button onclick="selectLeague('Azərbaycan PL')" data-lg="Azərbaycan PL" class="lg-pill px-3 py-1.5 rounded-full text-xs font-semibold bg-white border border-slate-200 text-slate-700 whitespace-nowrap">Azərbaycan PL</button>
+    </div>
+
+    <!-- ==================== 1. ANALİZ ==================== -->
+    <section id="view-analiz" class="space-y-3.5">
+      <div class="flex items-center justify-between px-0.5">
+        <span class="text-xs font-extrabold tracking-wider uppercase text-rose-600">• GÜNÜN POPULYAR OYUNLARI (ANALİZ)</span>
+        <span id="matchCounter" class="text-xs font-mono text-slate-500">20 oyun</span>
+      </div>
+      <div id="analizList" class="grid grid-cols-1 md:grid-cols-2 gap-3.5"></div>
+    </section>
+
+    <!-- ==================== 2. MSCORE (ƏSAS KUPON) ==================== -->
+    <section id="view-mscore" class="hidden space-y-4">
+      <div class="card-box rounded-2xl p-4 sm:p-5 space-y-4">
+        <div class="flex items-center justify-between border-b border-slate-100 pb-3">
+          <div>
+            <span class="text-[11px] font-extrabold uppercase tracking-wider text-rose-600">• GÜNÜN KUPONU</span>
+            <h2 class="text-lg font-black text-slate-900 mt-0.5">MSCORE Seçilmiş Kupon</h2>
+          </div>
+          <button onclick="fillRecommendedCoupon()" class="px-3 py-1.5 rounded-xl bg-rose-600 hover:bg-rose-700 text-white text-xs font-bold transition">
+            Günün Seçimlərini Doldur
+          </button>
+        </div>
+
+        <div id="couponRows" class="space-y-2.5"></div>
+
+        <div class="bg-slate-100 rounded-xl p-3.5 space-y-3">
+          <div class="flex items-center justify-between">
+            <span class="text-xs font-bold text-slate-600">Toplam Əmsal</span>
+            <span id="totalOddVal" class="font-mono font-black text-xl text-rose-600">1.00</span>
+          </div>
+          <div class="flex items-center justify-between gap-2">
+            <span class="text-xs font-bold text-slate-700">Məbləğ (AZN):</span>
+            <div class="flex items-center gap-1.5">
+              <button onclick="setBetAmount(10)" class="px-2 py-1 text-xs font-bold bg-white border border-slate-300 rounded-lg">10</button>
+              <button onclick="setBetAmount(20)" class="px-2 py-1 text-xs font-bold bg-white border border-slate-300 rounded-lg">20</button>
+              <button onclick="setBetAmount(50)" class="px-2 py-1 text-xs font-bold bg-white border border-slate-300 rounded-lg">50</button>
+              <input id="betAmountInput" type="number" min="1" value="20" oninput="renderCouponView()"
+                class="w-20 bg-white border border-slate-300 rounded-lg px-2 py-1 text-right font-mono font-bold text-xs" />
+            </div>
+          </div>
+          <div class="flex items-center justify-between pt-2 border-t border-slate-200">
+            <span class="text-xs font-extrabold text-slate-800">Potensial Uduş:</span>
+            <span id="potentialPayoutVal" class="font-mono font-black text-lg text-slate-900">20.00 AZN</span>
+          </div>
+          <div class="flex gap-2 pt-1">
+            <button onclick="copyCouponSummary()" class="flex-1 py-2.5 rounded-xl bg-slate-900 hover:bg-slate-800 text-white text-xs font-bold transition">
+              Kuponu Kopyala
+            </button>
+            <button onclick="clearCouponList()" class="px-4 py-2.5 rounded-xl bg-white hover:bg-rose-50 text-rose-600 border border-rose-200 text-xs font-bold transition">
+              Təmizlə
+            </button>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ==================== 3. STATISTIKA (RƏQƏMLƏRLƏ) ==================== -->
+    <section id="view-statistika" class="hidden space-y-3.5">
+      <div class="flex items-center justify-between px-0.5">
+        <span class="text-xs font-extrabold tracking-wider uppercase text-rose-600">• RƏQƏMLƏRLƏ STATISTIKA</span>
+        <span class="text-xs text-slate-500 font-medium">Ev / Səfər oyun trendləri</span>
+      </div>
+      <div id="statistikaList" class="space-y-3"></div>
+    </section>
+
+    <!-- ==================== 4. xG GÖZLƏNTİSİ ==================== -->
+    <section id="view-xg" class="hidden space-y-3.5">
+      <div class="flex items-center justify-between px-0.5">
+        <span class="text-xs font-extrabold tracking-wider uppercase text-rose-600">• GÖZLƏNİLƏN QOL MODELİ (xG)</span>
+        <span class="text-xs text-slate-500 font-medium">Hesab & Əmsal</span>
+      </div>
+      <div id="xgList" class="grid grid-cols-1 md:grid-cols-2 gap-3.5"></div>
+    </section>
+
+    <!-- ==================== 5. GENİŞ KUPON ==================== -->
+    <section id="view-genis" class="hidden space-y-3.5">
+      <div class="flex items-center justify-between px-0.5">
+        <span class="text-xs font-extrabold tracking-wider uppercase text-rose-600">• GENİŞ KUPON SEÇİMLƏRİ</span>
+        <span class="text-xs text-slate-500 font-medium">Yüksək əmsallı kombinasiyalar</span>
+      </div>
+      <div id="genisList" class="grid grid-cols-1 md:grid-cols-2 gap-3.5"></div>
+    </section>
+
+  </main>
+
+  <!-- Match Detail Modal (Ev/Səfər Son Oyun Statistikaları + Bütün Bazarlar) -->
+  <div id="detailModal" class="fixed inset-0 z-50 hidden bg-slate-900/60 backdrop-blur-xs flex items-center justify-center p-3">
+    <div class="bg-white rounded-2xl max-w-xl w-full max-h-[88vh] flex flex-col overflow-hidden shadow-2xl border border-slate-200">
+      <div class="px-4 py-3.5 bg-slate-900 text-white flex items-center justify-between">
+        <div>
+          <span id="modalLeagueTime" class="text-[11px] font-mono text-rose-400 font-bold"></span>
+          <h3 id="modalMatchTitle" class="text-sm sm:text-base font-black"></h3>
+        </div>
+        <button onclick="closeDetailModal()" class="w-8 h-8 rounded-lg bg-slate-800 text-slate-300 font-bold">✕</button>
+      </div>
+      <div id="modalBody" class="p-4 overflow-y-auto space-y-4 text-xs"></div>
+    </div>
+  </div>
+
+  <!-- Admin Add Match Modal -->
+  <div id="adminModal" class="fixed inset-0 z-50 hidden bg-slate-900/60 backdrop-blur-xs flex items-center justify-center p-3">
+    <div class="bg-white rounded-2xl max-w-lg w-full max-h-[90vh] flex flex-col overflow-hidden shadow-2xl border border-slate-200">
+      <div class="px-4 py-3.5 bg-slate-900 text-white flex items-center justify-between">
+        <h3 class="text-sm font-black">Yeni Oyun Əlavə Et (MSCORE)</h3>
+        <button onclick="closeAdminModal()" class="w-8 h-8 rounded-lg bg-slate-800 text-slate-300 font-bold">✕</button>
+      </div>
+      <form onsubmit="createMatch(event)" class="p-4 overflow-y-auto space-y-3 text-xs">
+        <div class="grid grid-cols-2 gap-2.5">
+          <div>
+            <label class="font-bold text-slate-700 block mb-1">Liqa</label>
+            <select id="inLeague" class="w-full bg-slate-100 border border-slate-300 rounded-xl px-3 py-2 font-semibold">
+              <option>Premyer Liqa</option>
+              <option>Super Liqa</option>
+              <option>La Liqa</option>
+              <option>A Seriyası</option>
+              <option>Bundesliqa</option>
+              <option>Liqa 1</option>
+              <option>Azərbaycan PL</option>
+            </select>
+          </div>
+          <div>
+            <label class="font-bold text-slate-700 block mb-1">Saat</label>
+            <input id="inTime" type="text" value="21:00" required class="w-full bg-slate-100 border border-slate-300 rounded-xl px-3 py-2 font-mono font-bold" />
+          </div>
+        </div>
+
+        <div class="grid grid-cols-2 gap-2.5">
+          <div>
+            <label class="font-bold text-slate-700 block mb-1">Ev Sahibi</label>
+            <input id="inHome" type="text" required placeholder="Məs: Qalatasaray" class="w-full bg-slate-100 border border-slate-300 rounded-xl px-3 py-2 font-bold" />
+          </div>
+          <div>
+            <label class="font-bold text-slate-700 block mb-1">Qonaq</label>
+            <input id="inAway" type="text" required placeholder="Məs: Trabzonspor" class="w-full bg-slate-100 border border-slate-300 rounded-xl px-3 py-2 font-bold" />
+          </div>
+        </div>
+
+        <div>
+          <label class="font-bold text-slate-700 block mb-1">Əvvəlki oyunlarda ən çox baş verən hal (Statistika qeydi)</label>
+          <input id="inTrend" type="text" required placeholder="Məs: Ev oyunlarının 75%-də 2.5 ÜST və Q/Q olub" class="w-full bg-slate-100 border border-slate-300 rounded-xl px-3 py-2 font-medium" />
+        </div>
+
+        <div class="grid grid-cols-3 gap-2">
+          <div>
+            <label class="font-bold text-slate-700 block mb-1">2.5 ÜST Əmsal</label>
+            <input id="inO25" type="number" step="0.01" value="1.65" class="w-full bg-slate-100 border border-slate-300 rounded-xl px-2.5 py-2 font-mono font-bold" />
+          </div>
+          <div>
+            <label class="font-bold text-slate-700 block mb-1">Q/Q Əmsal</label>
+            <input id="inBtts" type="number" step="0.01" value="1.72" class="w-full bg-slate-100 border border-slate-300 rounded-xl px-2.5 py-2 font-mono font-bold" />
+          </div>
+          <div>
+            <label class="font-bold text-slate-700 block mb-1">Künc 9.5+ Əmsal</label>
+            <input id="inCorner" type="number" step="0.01" value="1.80" class="w-full bg-slate-100 border border-slate-300 rounded-xl px-2.5 py-2 font-mono font-bold" />
+          </div>
+        </div>
+
+        <button type="submit" class="w-full py-2.5 rounded-xl bg-rose-600 hover:bg-rose-700 text-white font-extrabold transition">
+          Oyunu Əlavə Et
+        </button>
+
+        <div class="pt-2 border-t border-slate-200">
+          <div class="font-bold text-slate-600 mb-1.5">Mövcud Oyunlar (Silmək üçün):</div>
+          <div id="adminExistingList" class="space-y-1.5 max-h-36 overflow-y-auto"></div>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- Bottom 5-Tab Bar (Analiz | MSCORE | Statistika | xG Gözləntisi | Geniş Kupon) -->
+  <nav class="fixed bottom-0 inset-x-0 z-40 bg-white border-t border-slate-200 shadow-[0_-4px_14px_rgba(15,23,42,0.06)]">
+    <div class="max-w-3xl mx-auto h-16 grid grid-cols-5 items-center px-1">
+      <button onclick="switchTab('analiz')" data-nav="analiz" class="bot-nav flex flex-col items-center justify-center py-1 text-rose-600 font-extrabold">
+        <span class="text-base leading-none">🔍</span>
+        <span class="text-[10px] sm:text-xs mt-1">Analiz</span>
+      </button>
+      <button onclick="switchTab('mscore')" data-nav="mscore" class="bot-nav relative flex flex-col items-center justify-center py-1 text-slate-500 font-semibold">
+        <span class="text-base leading-none font-black">M</span>
+        <span class="text-[10px] sm:text-xs mt-1">MSCORE</span>
+        <span id="couponBadge" class="hidden absolute top-0.5 right-3 sm:right-6 px-1.5 text-[9px] font-mono font-black bg-rose-600 text-white rounded-full">0</span>
+      </button>
+      <button onclick="switchTab('statistika')" data-nav="statistika" class="bot-nav flex flex-col items-center justify-center py-1 text-slate-500 font-semibold">
+        <span class="text-base leading-none">📊</span>
+        <span class="text-[10px] sm:text-xs mt-1">Statistika</span>
+      </button>
+      <button onclick="switchTab('xg')" data-nav="xg" class="bot-nav flex flex-col items-center justify-center py-1 text-slate-500 font-semibold">
+        <span class="text-base leading-none">⚽</span>
+        <span class="text-[10px] sm:text-xs mt-1">xG Gözləntisi</span>
+      </button>
+      <button onclick="switchTab('genis')" data-nav="genis" class="bot-nav flex flex-col items-center justify-center py-1 text-slate-500 font-semibold">
+        <span class="text-base leading-none">🎟️</span>
+        <span class="text-[10px] sm:text-xs mt-1">Geniş Kupon</span>
+      </button>
+    </div>
+  </nav>
+
+  <!-- Toast -->
+  <div id="toast" class="fixed top-16 right-4 z-50 hidden bg-slate-900 text-white text-xs font-bold px-3.5 py-2 rounded-xl shadow-lg"></div>
+
+  <script>
+    // 20 Popular Matches for 06/12/2026 focused on stronger odds (2.5 ÜST, Q/Q, Künc, Kart, Hissə)
+    const DEFAULT_MATCHES = [
+      { id: 1, league: 'Premyer Liqa', time: '18:00', home: 'Liverpool', away: 'Aston Villa', pick: '2.5 ÜST', odd: 1.52, bttsOdd: 1.64, cornerOdd: 1.82, cardOdd: 1.75, xgScore: '2:1', xgOdd: 7.40, trend: 'Ev oyunlarının son 12-də 9-da 2.5 ÜST və ortalama 10.8 künc olub', hAvgG: 2.3, aAvgG: 1.5, hAvgC: 6.9, aAvgC: 5.1, hAvgCard: 1.7, aAvgCard: 2.2, vip: true },
+      { id: 2, league: 'Premyer Liqa', time: '20:30', home: 'Tottenham Hotspur', away: 'Arsenal', pick: 'Q/Q', odd: 1.62, bttsOdd: 1.62, cornerOdd: 1.78, cardOdd: 1.68, xgScore: '1:2', xgOdd: 8.20, trend: 'Bu derbinin son 10 görüşünün 8-də hər iki komanda qol vurub', hAvgG: 2.1, aAvgG: 2.0, hAvgC: 6.4, aAvgC: 6.1, hAvgCard: 2.3, aAvgCard: 2.0, vip: true },
+      { id: 3, league: 'Premyer Liqa', time: '18:00', home: 'Chelsea', away: 'Newcastle United', pick: 'Künc 9.5 ÜST', odd: 1.76, bttsOdd: 1.68, cornerOdd: 1.76, cardOdd: 1.72, xgScore: '2:1', xgOdd: 7.80, trend: 'İki komandanın son uyğun oyunlarında ortalama 11.2 künc zərbəsi çıxıb', hAvgG: 1.9, aAvgG: 1.4, hAvgC: 6.3, aAvgC: 5.0, hAvgCard: 2.1, aAvgCard: 2.4, vip: false },
+      { id: 4, league: 'Premyer Liqa', time: '23:00', home: 'Brentford', away: 'Manchester City', pick: '2.5 ÜST', odd: 1.48, bttsOdd: 1.74, cornerOdd: 1.80, cardOdd: 1.88, xgScore: '1:3', xgOdd: 9.50, trend: 'Səfər oyunlarında Siti orta 2.4 qol vurur, Brentford isə tez qol buraxır', hAvgG: 1.7, aAvgG: 2.4, hAvgC: 5.2, aAvgC: 6.9, hAvgCard: 1.8, aAvgCard: 1.5, vip: false },
+      { id: 5, league: 'Super Liqa', time: '20:00', home: 'Galatasaray', away: 'Trabzonspor', pick: '2.5 ÜST', odd: 1.54, bttsOdd: 1.70, cornerOdd: 1.74, cardOdd: 1.60, xgScore: '3:1', xgOdd: 9.80, trend: 'Evdə son 12 oyunda ortalama 3.2 qol və yüksək kart sayı qeydə alınıb', hAvgG: 2.6, aAvgG: 1.3, hAvgC: 7.2, aAvgC: 4.5, hAvgCard: 2.2, aAvgCard: 2.7, vip: true },
+      { id: 6, league: 'Super Liqa', time: '17:00', home: 'Beşiktaş', away: 'Samsunspor', pick: 'Künc 9.5 ÜST', odd: 1.72, bttsOdd: 1.85, cornerOdd: 1.72, cardOdd: 1.66, xgScore: '2:0', xgOdd: 6.90, trend: 'Ev sahibi evdə kənar hücumlarla orta 6.7 künc qazanır', hAvgG: 1.9, aAvgG: 1.2, hAvgC: 6.7, aAvgC: 4.3, hAvgCard: 2.2, aAvgCard: 2.3, vip: false },
+      { id: 7, league: 'Super Liqa', time: '14:30', home: 'Göztepe', away: 'Adana Demirspor', pick: '2.5 ÜST', odd: 1.66, bttsOdd: 1.78, cornerOdd: 1.84, cardOdd: 1.62, xgScore: '2:1', xgOdd: 7.60, trend: 'Qonağın səfər oyunlarında orta 2.9 qol vurulur/buraxılır', hAvgG: 2.0, aAvgG: 0.9, hAvgC: 6.1, aAvgC: 4.0, hAvgCard: 2.2, aAvgCard: 2.6, vip: false },
+      { id: 8, league: 'La Liqa', time: '19:15', home: 'Athletic Bilbao', away: 'Real Madrid', pick: 'Q/Q', odd: 1.75, bttsOdd: 1.75, cornerOdd: 1.82, cardOdd: 1.64, xgScore: '1:2', xgOdd: 8.10, trend: 'San Mames oyunlarında aqressiv temp və qarşılıqlı qol ehtimalı yüksəkdir', hAvgG: 1.8, aAvgG: 2.2, hAvgC: 6.4, aAvgC: 6.0, hAvgCard: 2.4, aAvgCard: 1.9, vip: false },
+      { id: 9, league: 'La Liqa', time: '23:55', home: 'Barcelona', away: 'Celta Vigo', pick: '2.5 ÜST', odd: 1.36, bttsOdd: 1.82, cornerOdd: 1.70, cardOdd: 1.85, xgScore: '3:1', xgOdd: 9.20, trend: 'Barselonanın ev oyunlarının 80%-də 2.5 ÜST və 11+ künc olub', hAvgG: 2.9, aAvgG: 1.2, hAvgC: 7.5, aAvgC: 4.2, hAvgCard: 1.6, aAvgCard: 2.2, vip: true },
+      { id: 10, league: 'La Liqa', time: '21:30', home: 'Atletico Madrid', away: 'Real Sociedad', pick: 'Kart 3.5 ÜST', odd: 1.58, bttsOdd: 2.05, cornerOdd: 1.86, cardOdd: 1.58, xgScore: '2:0', xgOdd: 6.80, trend: 'Bu komandaların qarşılaşmalarında orta 4.8 sarı/qırmızı kart çıxır', hAvgG: 1.9, aAvgG: 1.1, hAvgC: 5.8, aAvgC: 4.7, hAvgCard: 2.5, aAvgCard: 2.5, vip: false },
+      { id: 11, league: 'A Seriyası', time: '18:00', home: 'SS Lazio', away: 'Atalanta', pick: 'Q/Q', odd: 1.56, bttsOdd: 1.56, cornerOdd: 1.75, cardOdd: 1.70, xgScore: '2:2', xgOdd: 10.50, trend: 'Hər iki komanda hücum futboluna üstünlük verir, son 10 oyunda Q/Q tez-tez gəlir', hAvgG: 1.9, aAvgG: 2.1, hAvgC: 5.9, aAvgC: 6.2, hAvgCard: 2.3, aAvgCard: 2.1, vip: true },
+      { id: 12, league: 'A Seriyası', time: '21:00', home: 'Juventus', away: 'Udinese', pick: '2-ci hissə: 1', odd: 1.83, bttsOdd: 2.15, cornerOdd: 1.78, cardOdd: 1.80, xgScore: '2:0', xgOdd: 6.50, trend: 'Udineze bu mövsüm ikinci hissələrdə ən çox çətinlik çəkən klublardandır', hAvgG: 1.8, aAvgG: 0.9, hAvgC: 6.4, aAvgC: 4.0, hAvgCard: 1.8, aAvgCard: 2.4, vip: false },
+      { id: 13, league: 'A Seriyası', time: '23:45', home: 'Inter Milan', away: 'Fiorentina', pick: '2.5 ÜST', odd: 1.58, bttsOdd: 1.76, cornerOdd: 1.74, cardOdd: 1.79, xgScore: '2:1', xgOdd: 7.50, trend: 'İnterin ev matçlarında orta 3.2 qol vurulur', hAvgG: 2.5, aAvgG: 1.4, hAvgC: 7.0, aAvgC: 4.8, hAvgCard: 1.7, aAvgCard: 2.3, vip: false },
+      { id: 14, league: 'A Seriyası', time: '15:30', home: 'Genoa', away: 'Torino', pick: 'Kart 4.5 ÜST', odd: 1.84, bttsOdd: 1.96, cornerOdd: 1.90, cardOdd: 1.84, xgScore: '1:1', xgOdd: 6.40, trend: 'Hər iki komandanın oyunlarında kart ortalaması 5.1-ə çatır', hAvgG: 1.3, aAvgG: 1.1, hAvgC: 4.9, aAvgC: 4.5, hAvgCard: 2.6, aAvgCard: 2.6, vip: false },
+      { id: 15, league: 'Bundesliqa', time: '18:30', home: 'Bayer Leverkusen', away: 'Eintracht Frankfurt', pick: '2.5 ÜST', odd: 1.44, bttsOdd: 1.60, cornerOdd: 1.72, cardOdd: 1.86, xgScore: '3:1', xgOdd: 8.90, trend: 'Son 12 oyunun 10-da 2.5 ÜST və yüksək qol tempi olub', hAvgG: 2.6, aAvgG: 1.7, hAvgC: 7.2, aAvgC: 4.9, hAvgCard: 1.6, aAvgCard: 2.0, vip: false },
+      { id: 16, league: 'Bundesliqa', time: '20:30', home: 'VfB Stuttgart', away: 'Wolfsburg', pick: 'Q/Q', odd: 1.63, bttsOdd: 1.63, cornerOdd: 1.77, cardOdd: 1.82, xgScore: '2:1', xgOdd: 7.70, trend: 'Ştutqart oyunlarının ikinci hissəsində qol sayı kəskin artır', hAvgG: 2.3, aAvgG: 1.3, hAvgC: 6.7, aAvgC: 4.5, hAvgCard: 1.8, aAvgCard: 2.2, vip: false },
+      { id: 17, league: 'Bundesliqa', time: '18:30', home: 'Borussia Dortmund', away: 'Hoffenheim', pick: '2.5 ÜST', odd: 1.42, bttsOdd: 1.65, cornerOdd: 1.75, cardOdd: 1.84, xgScore: '3:1', xgOdd: 8.70, trend: 'Evdə Dortmund orta 2.5 qol vurur, qonaq səfərdə orta 2.0 qol buraxır', hAvgG: 2.5, aAvgG: 1.4, hAvgC: 6.9, aAvgC: 4.6, hAvgCard: 1.5, aAvgCard: 2.1, vip: false },
+      { id: 18, league: 'Liqa 1', time: '20:15', home: 'Stade Rennais', away: 'Stade Brestois', pick: 'Künc 9.5 ÜST', odd: 1.79, bttsOdd: 1.88, cornerOdd: 1.79, cardOdd: 1.75, xgScore: '2:1', xgOdd: 7.90, trend: 'Renn evdə ən çox künc vuran komandalardandır (orta 6.9)', hAvgG: 1.8, aAvgG: 1.2, hAvgC: 6.9, aAvgC: 4.4, hAvgCard: 1.9, aAvgCard: 2.3, vip: false },
+      { id: 19, league: 'Liqa 1', time: '23:45', home: 'Olympique Marseille', away: 'AS Monaco', pick: 'Q/Q', odd: 1.55, bttsOdd: 1.55, cornerOdd: 1.76, cardOdd: 1.67, xgScore: '2:2', xgOdd: 10.20, trend: 'Hər iki tərəfin hücum xətti məhsuldardır, qarşılıqlı qol ehtimalı yüksəkdir', hAvgG: 2.1, aAvgG: 1.9, hAvgC: 6.3, aAvgC: 5.6, hAvgCard: 2.4, aAvgCard: 2.2, vip: false },
+      { id: 20, league: 'Azərbaycan PL', time: '19:00', home: 'Qarabağ FK', away: 'Neftçi PFK', pick: '2.5 ÜST', odd: 1.64, bttsOdd: 1.84, cornerOdd: 1.74, cardOdd: 1.62, xgScore: '2:1', xgOdd: 7.60, trend: 'Qarabağ ev oyunlarında orta 2.7 qol vurur və 7+ künc qazanır', hAvgG: 2.7, aAvgG: 1.1, hAvgC: 7.3, aAvgC: 4.3, hAvgCard: 1.7, aAvgCard: 2.7, vip: false }
+    ];
+
+    let matches = JSON.parse(localStorage.getItem('mscore_v4_matches')) || DEFAULT_MATCHES;
+    let coupon = JSON.parse(localStorage.getItem('mscore_v4_coupon')) || [];
+    let activeLeague = 'ALL';
+    let searchTerm = '';
+
+    function getFilteredMatches() {
+      return matches.filter(m => {
+        if (activeLeague !== 'ALL' && m.league !== activeLeague) return false;
+        if (searchTerm.trim() !== '') {
+          const q = searchTerm.toLowerCase();
+          return `${m.home} ${m.away} ${m.league} ${m.pick} ${m.trend}`.toLowerCase().includes(q);
+        }
+        return true;
+      });
+    }
+
+    function isSelected(matchId, market) {
+      return coupon.some(c => c.matchId === matchId && c.market === market) ? 'active' : '';
+    }
+
+    // 1. ANALİZ VIEW
+    function renderAnaliz() {
+      const list = getFilteredMatches();
+      document.getElementById('matchCounter').textContent = `${list.length} oyun`;
+      const container = document.getElementById('analizList');
+
+      if (!list.length) {
+        container.innerHTML = `<div class="col-span-full card-box rounded-2xl p-6 text-center text-xs text-slate-500 font-semibold">Uyğun oyun tapılmadı.</div>`;
+        return;
+      }
+
+      container.innerHTML = list.map(m => `
+        <div class="card-box rounded-2xl p-4 space-y-3 transition hover:border-slate-300">
+          <div class="flex items-center justify-between text-[11px]">
+            <span class="font-bold text-slate-500">${m.league} · <strong class="font-mono text-slate-800">${m.time}</strong></span>
+            <span class="font-bold text-rose-600 bg-rose-50 border border-rose-200 px-2 py-0.5 rounded-full">Əsas: ${m.pick}</span>
+          </div>
+
+          <div class="flex items-center justify-between gap-2">
+            <div class="font-extrabold text-sm sm:text-base text-slate-900">${m.home} <span class="text-slate-400 font-normal">–</span> ${m.away}</div>
+            <span class="font-mono text-[11px] font-bold bg-slate-100 text-slate-700 px-2 py-0.5 rounded-lg">xG ${m.xgScore}</span>
+          </div>
+
+          <p class="text-xs text-slate-600 bg-slate-50 border border-slate-100 rounded-xl p-2.5 leading-relaxed">
+            ${m.trend}
+          </p>
+
+          <!-- Stronger odds strip (no 1.05 low odds) -->
+          <div class="grid grid-cols-3 gap-1.5">
+            <button onclick="toggleCoupon(${m.id}, '${m.pick}', ${m.odd})" class="odd-btn ${isSelected(m.id, m.pick)} bg-slate-100 hover:bg-slate-200 border border-slate-200 rounded-xl py-1.5 px-2 text-center transition">
+              <span class="block text-[10px] font-bold text-slate-500">${m.pick}</span>
+              <span class="font-mono font-extrabold text-xs text-slate-900">${m.odd.toFixed(2)}</span>
+            </button>
+            <button onclick="toggleCoupon(${m.id}, 'Q/Q', ${m.bttsOdd})" class="odd-btn ${isSelected(m.id, 'Q/Q')} bg-slate-100 hover:bg-slate-200 border border-slate-200 rounded-xl py-1.5 px-2 text-center transition">
+              <span class="block text-[10px] font-bold text-slate-500">Q/Q</span>
+              <span class="font-mono font-extrabold text-xs text-slate-900">${m.bttsOdd.toFixed(2)}</span>
+            </button>
+            <button onclick="toggleCoupon(${m.id}, 'Künc 9.5 ÜST', ${m.cornerOdd})" class="odd-btn ${isSelected(m.id, 'Künc 9.5 ÜST')} bg-slate-100 hover:bg-slate-200 border border-slate-200 rounded-xl py-1.5 px-2 text-center transition">
+              <span class="block text-[10px] font-bold text-slate-500">Künc 9.5+</span>
+              <span class="font-mono font-extrabold text-xs text-slate-900">${m.cornerOdd.toFixed(2)}</span>
+            </button>
+          </div>
+
+          <div class="flex items-center justify-between pt-1 border-t border-slate-100">
+            <span class="text-[11px] text-slate-500 font-medium">Qol: <strong>${(m.hAvgG + m.aAvgG).toFixed(1)}</strong> · Künc: <strong>${(m.hAvgC + m.aAvgC).toFixed(1)}</strong> · Kart: <strong>${(m.hAvgCard + m.aAvgCard).toFixed(1)}</strong></span>
+            <button onclick="openDetail(${m.id})" class="text-xs font-extrabold text-slate-900 hover:text-rose-600 transition">Ətraflı →</button>
+          </div>
+        </div>
+      `).join('');
+    }
+
+    // 2. MSCORE COUPON VIEW
+    function renderCouponView() {
+      const badge = document.getElementById('couponBadge');
+      if (coupon.length > 0) {
+        badge.textContent = coupon.length;
+        badge.classList.remove('hidden');
+      } else {
+        badge.classList.add('hidden');
+      }
+
+      const box = document.getElementById('couponRows');
+      if (!coupon.length) {
+        box.innerHTML = `<div class="border-2 border-dashed border-slate-200 rounded-xl p-6 text-center text-xs text-slate-400 font-semibold">Kupon boşdur. Oyunlardakı əmsallara bas və ya "Günün Seçimlərini Doldur" düyməsinə kliklə.</div>`;
+      } else {
+        box.innerHTML = coupon.map((c, i) => `
+          <div class="flex items-center justify-between bg-slate-50 border border-slate-200 rounded-xl px-3.5 py-2.5">
+            <div>
+              <div class="text-[10px] font-bold text-slate-400">${c.league}</div>
+              <div class="text-xs font-extrabold text-slate-900">${c.match}</div>
+              <div class="text-xs font-bold text-rose-600 mt-0.5">${c.market}</div>
+            </div>
+            <div class="flex items-center gap-2.5">
+              <span class="font-mono font-black text-sm bg-white border border-slate-300 px-2.5 py-1 rounded-lg">${c.odd.toFixed(2)}</span>
+              <button onclick="removeCoupon(${i})" class="text-slate-400 hover:text-rose-600 font-bold">✕</button>
+            </div>
+          </div>
+        `).join('');
+      }
+
+      const totalOdd = coupon.length ? coupon.reduce((acc, item) => acc * item.odd, 1) : 1;
+      const amount = Math.max(1, parseFloat(document.getElementById('betAmountInput').value) || 20);
+      document.getElementById('totalOddVal').textContent = coupon.length ? totalOdd.toFixed(2) : '1.00';
+      document.getElementById('potentialPayoutVal').textContent = coupon.length ? `${(totalOdd * amount).toFixed(2)} AZN` : '0.00 AZN';
+    }
+
+    // 3. STATISTIKA VIEW (KUP10 Style Statistical Highlights)
+    function renderStatistika() {
+      const list = getFilteredMatches();
+      document.getElementById('statistikaList').innerHTML = list.map(m => `
+        <div class="card-box rounded-2xl p-4 space-y-2.5">
+          <div class="flex items-center justify-between text-[11px]">
+            <span class="font-bold text-slate-500">${m.league} · <span class="font-mono">${m.time}</span></span>
+            <span class="font-mono text-[11px] text-slate-600">Qol Ort: <strong>${(m.hAvgG + m.aAvgG).toFixed(1)}</strong> | Künc: <strong>${(m.hAvgC + m.aAvgC).toFixed(1)}</strong> | Kart: <strong>${(m.hAvgCard + m.aAvgCard).toFixed(1)}</strong></span>
+          </div>
+          <div class="font-extrabold text-sm text-slate-900">${m.home} – ${m.away}</div>
+          <div class="bg-slate-50 border border-slate-200/80 rounded-xl p-3 text-xs text-slate-700 font-medium">
+            ↗ "${m.trend}"
+          </div>
+          <div class="flex items-center justify-between pt-1">
+            <div>
+              <span class="text-[10px] font-bold uppercase text-slate-400 block">PROQNOZ</span>
+              <span class="text-xs font-extrabold text-slate-900">${m.pick}</span>
+            </div>
+            <button onclick="toggleCoupon(${m.id}, '${m.pick}', ${m.odd})" class="odd-btn ${isSelected(m.id, m.pick)} px-3.5 py-1.5 rounded-full bg-slate-100 hover:bg-rose-600 hover:text-white border border-slate-200 font-mono font-bold text-xs transition">
+              Əmsal ${m.odd.toFixed(2)}
+            </button>
+          </div>
+        </div>
+      `).join('');
+    }
+
+    // 4. xG GÖZLƏNTİSİ VIEW
+    function renderXG() {
+      const list = getFilteredMatches();
+      document.getElementById('xgList').innerHTML = list.map(m => `
+        <div class="card-box rounded-2xl p-4 flex items-center justify-between gap-3">
+          <div>
+            <div class="text-[11px] font-bold text-slate-400">${m.league} · ${m.time}</div>
+            <div class="font-extrabold text-sm text-slate-900 mt-0.5">${m.home} vs ${m.away}</div>
+            <div class="text-[11px] text-slate-500 mt-1">xG Hesab Gözləntisi: <strong class="font-mono text-slate-900">${m.xgScore}</strong></div>
+          </div>
+          <button onclick="toggleCoupon(${m.id}, 'Hesab ${m.xgScore}', ${m.xgOdd})" class="odd-btn ${isSelected(m.id, 'Hesab ' + m.xgScore)} px-3 py-2 rounded-xl bg-slate-100 hover:bg-rose-600 hover:text-white border border-slate-200 text-right transition shrink-0">
+            <span class="block text-[10px] font-bold text-slate-500">Dəqiq Hesab</span>
+            <span class="font-mono font-black text-xs text-slate-900">${m.xgOdd.toFixed(2)}</span>
+          </button>
+        </div>
+      `).join('');
+    }
+
+    // 5. GENİŞ KUPON VIEW
+    function renderGenis() {
+      const list = getFilteredMatches();
+      document.getElementById('genisList').innerHTML = list.map(m => {
+        const comboOdd = +(m.odd * 1.18).toFixed(2);
+        return `
+          <div class="card-box rounded-2xl p-4 space-y-2.5">
+            <div class="flex items-center justify-between text-[11px]">
+              <span class="font-bold text-rose-600">GENİŞ MSCORE</span>
+              <span class="font-mono text-slate-500">${m.time}</span>
+            </div>
+            <div class="font-extrabold text-sm text-slate-900">${m.home} – ${m.away}</div>
+            <div class="text-xs text-slate-600">Seçim: <strong>${m.pick} & Künc 8.5+</strong></div>
+            <div class="flex items-center justify-between pt-2 border-t border-slate-100">
+              <span class="text-xs font-bold text-slate-500">Geniş Əmsal</span>
+              <button onclick="toggleCoupon(${m.id}, '${m.pick} + Künc', ${comboOdd})" class="odd-btn ${isSelected(m.id, m.pick + ' + Künc')} px-3 py-1.5 rounded-xl bg-slate-900 hover:bg-rose-600 text-white font-mono font-bold text-xs transition">
+                + ${comboOdd.toFixed(2)}
+              </button>
+            </div>
+          </div>
+        `;
+      }).join('');
+    }
+
+    // Detail Modal (Ev/Səfər Qol, Künc, Kart + Markets)
+    function openDetail(id) {
+      const m = matches.find(x => x.id === id);
+      if (!m) return;
+      document.getElementById('modalLeagueTime').textContent = `${m.league} · ${m.time}`;
+      document.getElementById('modalMatchTitle').textContent = `${m.home} — ${m.away}`;
+      document.getElementById('modalBody').innerHTML = `
+        <div class="bg-slate-100 rounded-xl p-3 font-medium text-slate-700">${m.trend}</div>
+        <div class="grid grid-cols-3 gap-2 text-center">
+          <div class="bg-slate-50 border border-slate-200 rounded-xl p-2.5">
+            <div class="text-[10px] text-slate-500 font-bold">ORT. QOL</div>
+            <div class="font-mono font-black text-sm text-slate-900 mt-0.5">${(m.hAvgG + m.aAvgG).toFixed(1)}</div>
+            <div class="text-[10px] text-slate-400">Ev ${m.hAvgG} / Səf ${m.aAvgG}</div>
+          </div>
+          <div class="bg-slate-50 border border-slate-200 rounded-xl p-2.5">
+            <div class="text-[10px] text-slate-500 font-bold">ORT. KÜNC</div>
+            <div class="font-mono font-black text-sm text-slate-900 mt-0.5">${(m.hAvgC + m.aAvgC).toFixed(1)}</div>
+            <div class="text-[10px] text-slate-400">Ev ${m.hAvgC} / Səf ${m.aAvgC}</div>
+          </div>
+          <div class="bg-slate-50 border border-slate-200 rounded-xl p-2.5">
+            <div class="text-[10px] text-slate-500 font-bold">ORT. KART</div>
+            <div class="font-mono font-black text-sm text-slate-900 mt-0.5">${(m.hAvgCard + m.aAvgCard).toFixed(1)}</div>
+            <div class="text-[10px] text-slate-400">Ev ${m.hAvgCard} / Səf ${m.aAvgCard}</div>
+          </div>
+        </div>
+        <div class="grid grid-cols-2 gap-2">
+          <button onclick="toggleCoupon(${m.id}, '${m.pick}', ${m.odd}); openDetail(${m.id})" class="odd-btn ${isSelected(m.id, m.pick)} bg-slate-100 border border-slate-200 rounded-xl p-2.5 flex justify-between font-bold">
+            <span>${m.pick}</span><span class="font-mono">${m.odd.toFixed(2)}</span>
+          </button>
+          <button onclick="toggleCoupon(${m.id}, 'Q/Q', ${m.bttsOdd}); openDetail(${m.id})" class="odd-btn ${isSelected(m.id, 'Q/Q')} bg-slate-100 border border-slate-200 rounded-xl p-2.5 flex justify-between font-bold">
+            <span>Q/Q</span><span class="font-mono">${m.bttsOdd.toFixed(2)}</span>
+          </button>
+          <button onclick="toggleCoupon(${m.id}, 'Künc 9.5 ÜST', ${m.cornerOdd}); openDetail(${m.id})" class="odd-btn ${isSelected(m.id, 'Künc 9.5 ÜST')} bg-slate-100 border border-slate-200 rounded-xl p-2.5 flex justify-between font-bold">
+            <span>Künc 9.5 ÜST</span><span class="font-mono">${m.cornerOdd.toFixed(2)}</span>
+          </button>
+          <button onclick="toggleCoupon(${m.id}, 'Kart 3.5 ÜST', ${m.cardOdd}); openDetail(${m.id})" class="odd-btn ${isSelected(m.id, 'Kart 3.5 ÜST')} bg-slate-100 border border-slate-200 rounded-xl p-2.5 flex justify-between font-bold">
+            <span>Kart 3.5 ÜST</span><span class="font-mono">${m.cardOdd.toFixed(2)}</span>
+          </button>
+        </div>
+      `;
+      document.getElementById('detailModal').classList.remove('hidden');
+    }
+
+    function closeDetailModal() { document.getElementById('detailModal').classList.add('hidden'); }
+    function openAdminDrawer() { renderAdminList(); document.getElementById('adminModal').classList.remove('hidden'); }
+    function closeAdminModal() { document.getElementById('adminModal').classList.add('hidden'); }
+
+    function createMatch(e) {
+      e.preventDefault();
+      const home = document.getElementById('inHome').value.trim();
+      const away = document.getElementById('inAway').value.trim();
+      const m = {
+        id: Date.now(),
+        league: document.getElementById('inLeague').value,
+        time: document.getElementById('inTime').value.trim() || '21:00',
+        home, away,
+        pick: '2.5 ÜST',
+        odd: parseFloat(document.getElementById('inO25').value) || 1.65,
+        bttsOdd: parseFloat(document.getElementById('inBtts').value) || 1.72,
+        cornerOdd: parseFloat(document.getElementById('inCorner').value) || 1.80,
+        cardOdd: 1.74,
+        xgScore: '2:1',
+        xgOdd: 7.50,
+        trend: document.getElementById('inTrend').value.trim() || 'Son oyunlarda yüksək qol və hücum göstəricisi',
+        hAvgG: 2.0, aAvgG: 1.4, hAvgC: 6.2, aAvgC: 4.8, hAvgCard: 2.0, aAvgCard: 2.2,
+        vip: false
+      };
+      matches.unshift(m);
+      persist();
+      document.getElementById('inHome').value = '';
+      document.getElementById('inAway').value = '';
+      document.getElementById('inTrend').value = '';
+      renderAll();
+      renderAdminList();
+      showToast(`${home} – ${away} əlavə edildi`);
+    }
+
+    function deleteMatchItem(id) {
+      matches = matches.filter(m => m.id !== id);
+      coupon = coupon.filter(c => c.matchId !== id);
+      persist();
+      renderAll();
+      renderAdminList();
+      showToast('Oyun silindi');
+    }
+
+    function renderAdminList() {
+      document.getElementById('adminExistingList').innerHTML = matches.map(m => `
+        <div class="flex items-center justify-between bg-slate-100 rounded-lg px-2.5 py-1.5">
+          <span class="font-bold text-slate-800 truncate">${m.home} – ${m.away} <span class="text-slate-400 font-normal">(${m.league})</span></span>
+          <button onclick="deleteMatchItem(${m.id})" class="text-rose-600 font-bold ml-2">Sil</button>
+        </div>
+      `).join('');
+    }
+
+    function toggleCoupon(matchId, market, odd) {
+      const m = matches.find(x => x.id === matchId);
+      if (!m) return;
+      const idx = coupon.findIndex(c => c.matchId === matchId && c.market === market);
+      if (idx > -1) {
+        coupon.splice(idx, 1);
+        showToast('Kupon dan çıxarıldı');
+      } else {
+        const sameIdx = coupon.findIndex(c => c.matchId === matchId);
+        if (sameIdx > -1) coupon.splice(sameIdx, 1);
+        coupon.push({ matchId, match: `${m.home} – ${m.away}`, league: m.league, market, odd: +odd });
+        showToast(`Əlavə olundu: ${market} (${(+odd).toFixed(2)})`);
+      }
+      persist();
+      renderAll();
+    }
+
+    function fillRecommendedCoupon() {
+      const picks = matches.filter(m => m.vip);
+      picks.forEach(m => {
+        const idx = coupon.findIndex(c => c.matchId === m.id);
+        if (idx > -1) coupon.splice(idx, 1);
+        coupon.push({ matchId: m.id, match: `${m.home} – ${m.away}`, league: m.league, market: m.pick, odd: m.odd });
+      });
+      persist();
+      renderAll();
+      showToast('Günün seçimləri kupona əlavə olundu');
+    }
+
+    function removeCoupon(i) { coupon.splice(i, 1); persist(); renderAll(); }
+    function clearCouponList() { coupon = []; persist(); renderAll(); showToast('Kupon təmizləndi'); }
+    function setBetAmount(v) { document.getElementById('betAmountInput').value = v; renderCouponView(); }
+
+    function copyCouponSummary() {
+      if (!coupon.length) return showToast('Kupon boşdur');
+      const total = coupon.reduce((a, b) => a * b.odd, 1).toFixed(2);
+      const txt = coupon.map((c, i) => `${i + 1}. ${c.match} | ${c.market} (${c.odd.toFixed(2)})`).join('\n') + `\nToplam Əmsal: ${total}`;
+      navigator.clipboard?.writeText(txt);
+      showToast('Kupon kopyalandı');
+    }
+
+    function refreshSlate() {
+      matches = matches.map(m => ({
+        ...m,
+        odd: +(Math.max(1.30, m.odd + (Math.random() - 0.5) * 0.04)).toFixed(2),
+        bttsOdd: +(Math.max(1.40, m.bttsOdd + (Math.random() - 0.5) * 0.04)).toFixed(2)
+      }));
+      persist();
+      renderAll();
+      showToast('Oyunlar və əmsallar yeniləndi');
+    }
+
+    function selectLeague(lg) {
+      activeLeague = lg;
+      document.querySelectorAll('.lg-pill').forEach(btn => {
+        if (btn.dataset.lg === lg) {
+          btn.className = 'lg-pill px-3 py-1.5 rounded-full text-xs font-bold bg-rose-600 text-white whitespace-nowrap';
+        } else {
+          btn.className = 'lg-pill px-3 py-1.5 rounded-full text-xs font-semibold bg-white border border-slate-200 text-slate-700 whitespace-nowrap';
+        }
+      });
+      renderAll();
+    }
+
+    function handleSearch(val) { searchTerm = val; renderAll(); }
+
+    function switchTab(tab) {
+      ['analiz', 'mscore', 'statistika', 'xg', 'genis'].forEach(t => {
+        document.getElementById(`view-${t}`).classList.toggle('hidden', t !== tab);
+      });
+      document.querySelectorAll('.bot-nav').forEach(btn => {
+        if (btn.dataset.nav === tab) {
+          btn.classList.remove('text-slate-500', 'font-semibold');
+          btn.classList.add('text-rose-600', 'font-extrabold');
+        } else {
+          btn.classList.add('text-slate-500', 'font-semibold');
+          btn.classList.remove('text-rose-600', 'font-extrabold');
+        }
+      });
+      renderAll();
+    }
+
+    function persist() {
+      localStorage.setItem('mscore_v4_matches', JSON.stringify(matches));
+      localStorage.setItem('mscore_v4_coupon', JSON.stringify(coupon));
+    }
+
+    function showToast(msg) {
+      const t = document.getElementById('toast');
+      t.textContent = msg;
+      t.classList.remove('hidden');
+      clearTimeout(window._t);
+      window._t = setTimeout(() => t.classList.add('hidden'), 2000);
+    }
+
+    function renderAll() {
+      renderAnaliz();
+      renderCouponView();
+      renderStatistika();
+      renderXG();
+      renderGenis();
+    }
+
+    renderAll();
+  </script>
+</body>
+</html>
