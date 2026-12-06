@@ -1,0 +1,338 @@
+
+/**
+ * MSCORE API WORKER
+ * Secrets:
+ *   API_FOOTBALL_KEY
+ * Bindings:
+ *   AI (Cloudflare Workers AI, optional)
+ */
+
+const API_BASE = "https://v3.football.api-sports.io";
+const ALLOWED_ORIGIN = "*";
+
+const corsHeaders = {
+  "Access-Control-Allow-Origin": ALLOWED_ORIGIN,
+  "Access-Control-Allow-Methods": "GET, OPTIONS",
+  "Access-Control-Allow-Headers": "Content-Type"
+};
+
+function json(data, status = 200, extra = {}) {
+  return new Response(JSON.stringify(data), {
+    status,
+    headers: {
+      ...corsHeaders,
+      "Content-Type": "application/json; charset=utf-8",
+      "Cache-Control": "no-store",
+      ...extra
+    }
+  });
+}
+
+function errorResponse(message, status = 500) {
+  return json({
+    success: false,
+    error: message
+  }, status);
+}
+
+function validDate(value) {
+  return /^\d{4}-\d{2}-\d{2}$/.test(value || "");
+}
+
+async function apiFootball(path, env) {
+  if (!env.API_FOOTBALL_KEY) {
+    throw new Error("API_FOOTBALL_KEY secret təyin edilməyib.");
+  }
+
+  const url = new URL(API_BASE + path);
+  const cache = caches.default;
+  const cacheKey = new Request(url.toString(), { method: "GET" });
+
+  // Keş varsa, API sorğusu göndərmə.
+  const cached = await cache.match(cacheKey);
+  if (cached) {
+    return await cached.json();
+  }
+
+  const response = await fetch(url.toString(), {
+    headers: {
+      "x-apisports-key": env.API_FOOTBALL_KEY,
+      "Accept": "application/json"
+    }
+  });
+
+  const text = await response.text();
+  let data;
+
+  try {
+    data = JSON.parse(text);
+  } catch {
+    throw new Error("Futbol API-si düzgün JSON cavabı qaytarmadı.");
+  }
+
+  if (!response.ok) {
+    if (response.status === 429) {
+      throw new Error(
+        "API sorğu limiti dolub. Limitin yenilənməsini gözlə və keşdən istifadə et."
+      );
+    }
+
+    throw new Error("Futbol API xətası: HTTP " + response.status);
+  }
+
+  if (data.errors && Object.keys(data.errors).length) {
+    const details = Object.values(data.errors).join("; ");
+    throw new Error(details || "Futbol API sorğu xətası.");
+  }
+
+  // Yalnız uğurlu nəticələri keşlə.
+  // Keş yazılmasa, əsas cavabı yenə qaytar.
+  try {
+    const ttl = path.startsWith("/fixtures?")
+      ? 60
+      : path.startsWith("/statistics?")
+        ? 21600
+        : 300;
+
+    const cacheResponse = new Response(JSON.stringify(data), {
+      headers: {
+        "Content-Type": "application/json",
+        "Cache-Control": `public, max-age=${ttl}`
+      }
+    });
+
+    await cache.put(cacheKey, cacheResponse);
+  } catch (_) {}
+
+  return data;
+}
+
+async function getFixture(id, env) {
+  const data = await apiFootball(
+    "/fixtures?id=" + encodeURIComponent(id),
+    env
+  );
+
+  const fixture = data.response?.[0];
+
+  if (!fixture) {
+    throw new Error("Bu ID ilə oyun tapılmadı.");
+  }
+
+  return fixture;
+}
+
+async function getStatistics(id, env) {
+  return await apiFootball(
+    "/fixtures/statistics?fixture=" + encodeURIComponent(id),
+    env
+  );
+}
+
+async function getPrediction(id, env) {
+  return await apiFootball(
+    "/predictions?fixture=" + encodeURIComponent(id),
+    env
+  );
+}
+
+async function aiAnalysis(id, env) {
+  const fixture = await getFixture(id, env);
+
+  let statistics = null;
+  let prediction = null;
+
+  try {
+    statistics = await getStatistics(id, env);
+  } catch (_) {}
+
+  try {
+    prediction = await getPrediction(id, env);
+  } catch (_) {}
+
+  const home = fixture.teams?.home?.name || "Ev sahibi";
+  const away = fixture.teams?.away?.name || "Qonaq";
+
+  const inputData = {
+    match: {
+      home,
+      away,
+      league: fixture.league?.name,
+      date: fixture.fixture?.date,
+      status: fixture.fixture?.status?.long,
+      score: fixture.goals
+    },
+    statistics: statistics?.response || [],
+    footballApiPrediction: prediction?.response || []
+  };
+
+  if (!env.AI || typeof env.AI.run !== "function") {
+    return {
+      success: true,
+      aiEnabled: false,
+      match: inputData.match,
+      statistics: inputData.statistics,
+      prediction: inputData.footballApiPrediction,
+      message:
+        "AI modeli qoşulmayıb. Cloudflare Workers AI binding əlavə edilməlidir."
+    };
+  }
+
+  const prompt = `
+Sən MSCORE futbol analitika köməkçisisən.
+Aşağıdakı JSON məlumatını təhlil et.
+Yalnız məlumatla əsaslandırılan nəticələr yaz.
+Məlumat olmayan statistik rəqəmləri uydurma.
+Heç bir nəticəyə zəmanət vermə.
+Komandaların vəziyyətini, statistik göstəriciləri,
+mümkün oyun ssenarilərini və məlumat məhdudiyyətlərini
+Azərbaycan dilində qısa və aydın izah et.
+Əgər məlumat kifayət etmirsə, bunu açıq bildir.
+
+MATÇ MƏLUMATLARI:
+${JSON.stringify(inputData)}
+`;
+
+  const result = await env.AI.run(
+    "@cf/meta/llama-3.1-8b-instruct",
+    {
+      messages: [
+        {
+          role: "system",
+          content:
+            "Sən ehtiyatlı futbol statistikası analitikisən. Rəqəmlər uydurma."
+        },
+        {
+          role: "user",
+          content: prompt
+        }
+      ],
+      max_tokens: 700
+    }
+  );
+
+  return {
+    success: true,
+    aiEnabled: true,
+    match: inputData.match,
+    analysis:
+      result?.response ||
+      result?.output_text ||
+      "AI cavabı boş gəldi.",
+    statistics: inputData.statistics,
+    footballApiPrediction: inputData.footballApiPrediction,
+    disclaimer: "Analiz proqnozdur, nəticəyə zəmanət vermir."
+  };
+}
+
+export default {
+  async fetch(request, env) {
+    if (request.method === "OPTIONS") {
+      return new Response(null, {
+        status: 204,
+        headers: corsHeaders
+      });
+    }
+
+    if (request.method !== "GET") {
+      return errorResponse("Yalnız GET sorğuları dəstəklənir.", 405);
+    }
+
+    const url = new URL(request.url);
+    const route = url.pathname.replace(/\/+$/, "") || "/";
+
+    try {
+      if (route === "/") {
+        return json({
+          success: true,
+          service: "MSCORE API",
+          version: "2.0",
+          endpoints: [
+            "/fixtures?date=YYYY-MM-DD",
+            "/fixtures?team=TEAM_ID&last=5",
+            "/statistics?fixture=FIXTURE_ID",
+            "/predictions?fixture=FIXTURE_ID",
+            "/ai?fixture=FIXTURE_ID"
+          ]
+        });
+      }
+
+      if (route === "/fixtures") {
+        const date = url.searchParams.get("date");
+        const team = url.searchParams.get("team");
+        const last = url.searchParams.get("last");
+
+        if (date && !validDate(date)) {
+          return errorResponse("Tarix YYYY-MM-DD formatında olmalıdır.", 400);
+        }
+
+        const params = new URLSearchParams();
+
+        if (date) params.set("date", date);
+        if (team) params.set("team", team);
+
+        if (last) {
+          const n = Number(last);
+          if (!Number.isInteger(n) || n < 1 || n > 20) {
+            return errorResponse("last 1-20 arasında olmalıdır.", 400);
+          }
+          params.set("last", last);
+        }
+
+        if (!date && !team) {
+          params.set("date", new Date().toISOString().slice(0, 10));
+        }
+
+        const data = await apiFootball(
+          "/fixtures?" + params.toString(),
+          env
+        );
+
+        return json(data);
+      }
+
+      if (route === "/statistics") {
+        const id = url.searchParams.get("fixture");
+
+        if (!id || !/^\d+$/.test(id)) {
+          return errorResponse("fixture ID tələb olunur.", 400);
+        }
+
+        return json(await getStatistics(id, env));
+      }
+
+      if (route === "/predictions") {
+        const id = url.searchParams.get("fixture");
+
+        if (!id || !/^\d+$/.test(id)) {
+          return errorResponse("fixture ID tələb olunur.", 400);
+        }
+
+        return json(await getPrediction(id, env));
+      }
+
+      if (route === "/ai") {
+        const id = url.searchParams.get("fixture");
+
+        if (!id || !/^\d+$/.test(id)) {
+          return errorResponse("fixture ID tələb olunur.", 400);
+        }
+
+        return json(await aiAnalysis(id, env));
+      }
+
+      return errorResponse("Endpoint tapılmadı.", 404);
+    } catch (error) {
+      const message = String(error?.message || error);
+
+      const status =
+        /limit|too many requests|requests per minute/i.test(message)
+          ? 429
+          : /tapılmadı/i.test(message)
+            ? 404
+            : 502;
+
+      return errorResponse(message, status);
+    }
+  }
+};
