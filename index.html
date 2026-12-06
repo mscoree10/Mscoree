@@ -1,0 +1,354 @@
+<!DOCTYPE html>
+<html lang="az">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>MSCORE — Futbol Analitikası</title>
+<script src="https://cdn.tailwindcss.com"></script>
+<style>
+*{box-sizing:border-box}
+body{margin:0;background:#f4f6f9;color:#202938;font-family:Arial,sans-serif;padding-bottom:85px}
+.card{background:#fff;border:1px solid #e5e9f0;border-radius:16px;padding:14px;margin-bottom:10px}
+button,input{font:inherit}
+button{cursor:pointer}
+.btn{padding:10px 13px;border:0;border-radius:10px;font-size:12px;font-weight:bold}
+.red{background:#e11d48;color:white}
+.field{width:100%;padding:11px;border:1px solid #d8dee9;border-radius:10px;margin:4px 0}
+.muted{color:#64748b}
+.hidden{display:none!important}
+.logo{width:25px;height:25px;object-fit:contain}
+.tab{display:flex;flex-direction:column;align-items:center;gap:4px;font-size:10px;font-weight:bold;color:#64748b;background:none;border:0}
+.tab.active{color:#e11d48}
+</style>
+</head>
+<body>
+
+<div id="login" style="position:fixed;inset:0;background:#f1f5f9;display:flex;align-items:center;justify-content:center;padding:20px;z-index:99">
+<form id="loginForm" class="card" style="width:100%;max-width:360px">
+<h1 style="font-size:27px;font-weight:900;margin:5px 0 10px">M<span style="color:#e11d48">SCORE</span></h1>
+<p class="muted" style="font-size:13px">Giriş kodunu daxil et.</p>
+<input id="accessCode" class="field" type="password" placeholder="Giriş kodu" required>
+<button class="btn red" style="width:100%">Daxil ol</button>
+<p id="loginError" style="color:#e11d48;font-size:12px"></p>
+</form>
+</div>
+
+<div id="app" class="hidden">
+<header style="background:white;padding:15px;border-bottom:1px solid #e5e7eb;display:flex;justify-content:space-between;align-items:center">
+<div style="font-size:22px;font-weight:900">M<span style="color:#e11d48">SCORE</span></div>
+<div><span id="role" class="muted"></span> <button class="btn" style="background:#f1f5f9" onclick="logout()">Çıxış</button></div>
+</header>
+
+<main style="max-width:700px;margin:auto;padding:12px">
+<div class="card" style="display:flex;justify-content:space-between;align-items:center">
+<div><b>⚽ Günün oyunları</b><div id="dateLabel" class="muted" style="font-size:12px;margin-top:5px"></div></div>
+<button class="btn red" onclick="loadFixtures()">Yenilə</button>
+</div>
+
+<div id="status" class="muted" style="font-size:12px;margin:10px 3px">Oyunlar yüklənir...</div>
+
+<section id="view-oyunlar"></section>
+<section id="view-statistika" class="hidden"></section>
+
+<section id="view-xg" class="hidden">
+<div class="card"><b>xG — Gözlənilən qollar</b><p class="muted" style="font-size:12px">xG hesablaması üçün əlavə statistik məlumatlar tələb olunur. Bu bölmə təkcə hesabdan real xG çıxarmır.</p></div>
+<div id="xgList"></div>
+</section>
+
+<section id="view-kupon" class="hidden">
+<div class="card">
+<h3>🧾 MSCORE Kupon</h3>
+<div id="couponList"></div>
+<hr style="border:0;border-top:1px solid #eee;margin:15px 0">
+<div style="display:flex;justify-content:space-between"><b>Toplam əmsal</b><b id="totalOdd">1.00</b></div>
+<button id="clearCoupon" class="btn red hidden" style="margin-top:12px" onclick="clearCoupon()">Kuponu təmizlə</button>
+</div>
+</section>
+
+<section id="view-genis" class="hidden">
+<div class="card">
+<h3>🎟️ Geniş kupon</h3>
+<p class="muted" style="font-size:12px">Admin oyun əlavə edə və kupona yerləşdirə bilər.</p>
+<form id="addForm" class="hidden">
+<input id="homeInput" class="field" placeholder="Ev komandası" required>
+<input id="awayInput" class="field" placeholder="Qonaq komandası" required>
+<input id="leagueInput" class="field" placeholder="Liqa" value="Turnir">
+<input id="pickInput" class="field" placeholder="Seçim" value="2.5 ÜST">
+<input id="oddInput" class="field" type="number" min="1.01" step="0.01" value="1.65" placeholder="Əmsal">
+<button class="btn red" style="width:100%">Oyunu əlavə et</button>
+</form>
+</div>
+<div id="wideList"></div>
+</section>
+</main>
+
+<nav style="position:fixed;bottom:0;left:0;right:0;height:70px;background:white;border-top:1px solid #e5e7eb;display:grid;grid-template-columns:repeat(5,1fr);align-items:center">
+<button class="tab active" data-tab="oyunlar" onclick="switchTab('oyunlar')"><span style="font-size:19px">⚽</span>Oyunlar</button>
+<button class="tab" data-tab="statistika" onclick="switchTab('statistika')"><span style="font-size:19px">📊</span>Statistika</button>
+<button class="tab" data-tab="xg" onclick="switchTab('xg')"><span style="font-size:19px;font-weight:900">xG</span>xG</button>
+<button class="tab" data-tab="kupon" onclick="switchTab('kupon')"><span style="font-size:19px">🧾</span>Kupon</button>
+<button class="tab" data-tab="genis" onclick="switchTab('genis')"><span style="font-size:19px">🎟️</span>Geniş kupon</button>
+</nav>
+</div>
+
+<script>
+const API='https://mscore-api.mahmudsekerov456.workers.dev/fixtures';
+
+const CODES={
+'Mahmud2006_':'ADMIN',
+'MS-USER-01':'USER',
+'MS-USER-02':'USER',
+'MS-USER-03':'USER',
+'MS-USER-04':'USER',
+'MS-USER-05':'USER'
+};
+
+let role=sessionStorage.getItem('mscore_role')||'';
+let games=[];
+let manual=JSON.parse(localStorage.getItem('mscore_manual')||'[]');
+let coupon=JSON.parse(localStorage.getItem('mscore_coupon')||'[]');
+
+function today(){
+const d=new Date();
+return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0');
+}
+
+document.getElementById('dateLabel').textContent=today()+' · Bakı vaxtı';
+
+document.getElementById('loginForm').addEventListener('submit',function(e){
+e.preventDefault();
+const code=document.getElementById('accessCode').value.trim();
+if(!CODES[code]){
+document.getElementById('loginError').textContent='Giriş kodu yanlışdır.';
+return;
+}
+role=CODES[code];
+sessionStorage.setItem('mscore_role',role);
+init();
+});
+
+function init(){
+if(!role)return;
+document.getElementById('login').classList.add('hidden');
+document.getElementById('app').classList.remove('hidden');
+document.getElementById('role').textContent=role;
+document.getElementById('addForm').classList.toggle('hidden',role!=='ADMIN');
+document.getElementById('clearCoupon').classList.toggle('hidden',role!=='ADMIN');
+loadFixtures();
+renderCoupon();
+renderManual();
+}
+
+function logout(){
+sessionStorage.removeItem('mscore_role');
+location.reload();
+}
+
+function esc(v){
+return String(v??'').replace(/[&<>"']/g,function(c){
+return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c];
+});
+}
+
+async function loadFixtures(){
+const status=document.getElementById('status');
+const box=document.getElementById('view-oyunlar');
+status.textContent='Oyunlar yüklənir...';
+
+try{
+const response=await fetch(API+'?date='+today(),{cache:'no-store'});
+if(!response.ok)throw new Error('HTTP '+response.status);
+
+const data=await response.json();
+if(data.errors&&data.errors.length)throw new Error(JSON.stringify(data.errors));
+
+games=(data.response||[]).map(function(f){
+const fx=f.fixture||{};
+const h=f.teams?.home||{};
+const a=f.teams?.away||{};
+const goals=f.goals||{};
+const st=fx.status||{};
+
+return {
+id:fx.id,
+home:h.name||'Ev komandası',
+away:a.name||'Qonaq komandası',
+homeLogo:h.logo||'',
+awayLogo:a.logo||'',
+league:f.league?.name||'Turnir',
+time:fx.date?new Date(fx.date).toLocaleTimeString('az-AZ',{hour:'2-digit',minute:'2-digit',timeZone:'Asia/Baku'}):'—',
+status:st.long||'Gözləyir',
+short:st.short||'',
+score:(goals.home??'-')+' : '+(goals.away??'-')
+};
+});
+
+status.textContent=today()+' · '+games.length+' oyun yükləndi';
+renderGames();
+renderStats();
+renderXG();
+
+}catch(err){
+status.textContent='Oyunlar yüklənmədi.';
+box.innerHTML='<div class="card" style="color:#e11d48;font-size:13px">API bağlantısı alınmadı. Worker linkini və API açarını yoxlamaq lazımdır.</div>';
+}
+}
+
+function gameCard(g,actions){
+const live=['1H','2H','HT','ET','P','LIVE'].includes(g.short);
+return `
+<div class="card">
+<div class="muted" style="font-size:11px">${esc(g.league)} · ${esc(g.time)}</div>
+<div style="display:grid;grid-template-columns:1fr auto 1fr;gap:8px;align-items:center;margin:13px 0">
+<div style="display:flex;align-items:center;gap:6px;min-width:0">
+${g.homeLogo?'<img class="logo" src="'+esc(g.homeLogo)+'" alt="">':''}
+<b style="font-size:12px">${esc(g.home)}</b>
+</div>
+<b style="font-size:14px;white-space:nowrap">${esc(g.score||'- : -')}</b>
+<div style="display:flex;align-items:center;justify-content:flex-end;gap:6px;min-width:0">
+<b style="font-size:12px;text-align:right">${esc(g.away)}</b>
+${g.awayLogo?'<img class="logo" src="'+esc(g.awayLogo)+'" alt="">':''}
+</div>
+</div>
+<div class="muted" style="font-size:11px">${live?'🔴 CANLI':esc(g.status)}</div>
+${actions?'<button class="btn red" style="margin-top:10px" onclick="addCoupon('+Number(g.id)+')">Kupona əlavə et (1.65)</button>':''}
+</div>`;
+}
+
+function renderGames(){
+document.getElementById('view-oyunlar').innerHTML=games.length?
+games.map(g=>gameCard(g,true)).join(''):
+'<div class="card muted">Bu tarix üçün oyun tapılmadı.</div>';
+}
+
+function renderStats(){
+document.getElementById('view-statistika').innerHTML=games.slice(0,100).map(g=>`
+<div class="card">
+<div class="muted" style="font-size:11px">${esc(g.league)} · ${esc(g.time)}</div>
+<b style="display:block;margin:8px 0">${esc(g.home)} – ${esc(g.away)}</b>
+<div style="font-size:12px">Hesab: ${esc(g.score)} · ${esc(g.status)}</div>
+</div>`).join('')||'<div class="card">Statistika mövcud deyil.</div>';
+}
+
+function renderXG(){
+document.getElementById('xgList').innerHTML=games.slice(0,100).map(g=>`
+<div class="card" style="display:flex;align-items:center;justify-content:space-between;gap:10px">
+<b style="font-size:12px">${esc(g.home)} – ${esc(g.away)}</b>
+<span style="color:#e11d48;font-weight:bold">xG: —</span>
+</div>`).join('');
+}
+
+function save(){
+localStorage.setItem('mscore_manual',JSON.stringify(manual));
+localStorage.setItem('mscore_coupon',JSON.stringify(coupon));
+}
+
+function addCoupon(id){
+if(role!=='ADMIN'){
+alert('Kupona seçim əlavə etmək üçün Admin girişi lazımdır.');
+return;
+}
+const g=games.find(x=>Number(x.id)===Number(id));
+if(!g)return;
+if(coupon.some(c=>Number(c.id)===Number(id))){
+alert('Bu oyun artıq kupondadır.');
+return;
+}
+coupon.push({id:g.id,match:g.home+' – '+g.away,market:'2.5 ÜST',odd:1.65});
+save();
+renderCoupon();
+alert('Oyun kupona əlavə edildi.');
+}
+
+function renderCoupon(){
+const box=document.getElementById('couponList');
+box.innerHTML=coupon.length?coupon.map((c,i)=>`
+<div class="card" style="display:flex;justify-content:space-between;align-items:center;gap:10px">
+<div><b style="font-size:12px">${esc(c.match)}</b><div style="font-size:12px;color:#e11d48">${esc(c.market)}</div></div>
+<div><b>${Number(c.odd).toFixed(2)}</b>
+${role==='ADMIN'?'<button onclick="removeCoupon('+i+')" style="border:0;background:none;color:#e11d48">✕</button>':''}
+</div>
+</div>`).join(''):'<p class="muted" style="font-size:12px">Kupon boşdur.</p>';
+
+document.getElementById('totalOdd').textContent=
+coupon.reduce((total,c)=>total*(Number(c.odd)||1),1).toFixed(2);
+}
+
+function removeCoupon(i){
+if(role!=='ADMIN')return;
+coupon.splice(i,1);
+save();
+renderCoupon();
+}
+
+function clearCoupon(){
+if(role!=='ADMIN')return;
+coupon=[];
+save();
+renderCoupon();
+}
+
+document.getElementById('addForm').addEventListener('submit',function(e){
+e.preventDefault();
+if(role!=='ADMIN')return;
+
+manual.unshift({
+id:'m'+Date.now(),
+home:document.getElementById('homeInput').value.trim(),
+away:document.getElementById('awayInput').value.trim(),
+league:document.getElementById('leagueInput').value.trim(),
+pick:document.getElementById('pickInput').value.trim(),
+odd:Number(document.getElementById('oddInput').value)||1.65
+});
+
+save();
+renderManual();
+this.reset();
+});
+
+function renderManual(){
+document.getElementById('wideList').innerHTML=manual.length?
+manual.map((g,i)=>`
+<div class="card">
+<div class="muted" style="font-size:11px">${esc(g.league)}</div>
+<b style="display:block;margin:8px 0">${esc(g.home)} – ${esc(g.away)}</b>
+<div style="font-size:12px">Seçim: ${esc(g.pick)} · Əmsal: ${Number(g.odd).toFixed(2)}</div>
+${role==='ADMIN'?'<button class="btn red" style="margin-top:10px" onclick="wideToCoupon('+i+')">Kupona at</button> <button class="btn" onclick="deleteManual('+i+')">Sil</button>':''}
+</div>`).join(''):
+'<div class="card muted" style="font-size:12px">Geniş kupon boşdur.</div>';
+}
+
+function wideToCoupon(i){
+if(role!=='ADMIN')return;
+const g=manual[i];
+coupon.push({id:g.id,match:g.home+' – '+g.away,market:g.pick,odd:g.odd});
+save();
+renderCoupon();
+alert('Kupona əlavə edildi.');
+}
+
+function deleteManual(i){
+if(role!=='ADMIN')return;
+manual.splice(i,1);
+save();
+renderManual();
+}
+
+function switchTab(tab){
+['oyunlar','statistika','xg','kupon','genis'].forEach(function(t){
+document.getElementById('view-'+t).classList.toggle('hidden',t!==tab);
+});
+document.querySelectorAll('.tab').forEach(function(b){
+b.classList.toggle('active',b.dataset.tab===tab);
+});
+if(tab==='kupon')renderCoupon();
+if(tab==='genis')renderManual();
+}
+
+init();
+setInterval(function(){
+if(role)loadFixtures();
+},60000);
+</script>
+</body>
+</html>
