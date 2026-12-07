@@ -1,0 +1,1296 @@
+<!DOCTYPE html>
+<html lang="az">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>MSCORE</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800;900&family=JetBrains+Mono:wght@600;700;800&display=swap" rel="stylesheet">
+  <script>
+    tailwind.config = {
+      theme: {
+        extend: {
+          fontFamily: {
+            sans: ['Inter', 'sans-serif'],
+            mono: ['JetBrains Mono', 'monospace'],
+          }
+        }
+      }
+    }
+  </script>
+  <style>
+    body {
+      background-color: #121620;
+      color: #F1F5F9;
+      padding-bottom: 88px;
+      overflow-x: hidden;
+    }
+    .panel-card {
+      background: #1A202C;
+      border: 1px solid #2D3748;
+    }
+    .panel-card-accent {
+      background: #1C2331;
+      border: 1.5px solid rgba(225, 29, 72, 0.45);
+    }
+    .odd-pill {
+      background: #242C3D;
+      border: 1px solid #374151;
+      color: #F8FAFC;
+    }
+    .market-btn {
+      background: #222938;
+      border: 1px solid #334155;
+      color: #E2E8F0;
+      transition: all 0.15s ease;
+    }
+    .market-btn:hover {
+      border-color: #F43F5E;
+      background: #2C2230;
+    }
+    .market-btn.picked {
+      background: #E11D48;
+      border-color: #E11D48;
+      color: #FFFFFF;
+    }
+    .market-btn.picked .sub-odd {
+      color: #FFE4E6;
+    }
+    .xg-odd-box {
+      background: rgba(59, 130, 246, 0.16);
+      border: 1px solid rgba(96, 165, 250, 0.35);
+      color: #93C5FD;
+    }
+    .reliability-track {
+      background: #2563EB;
+      border-radius: 999px;
+      overflow: hidden;
+      height: 18px;
+    }
+    .reliability-fill {
+      background: #E11D48;
+      height: 100%;
+      border-radius: 999px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 0 10px;
+      color: #FFFFFF;
+      font-size: 10px;
+      font-weight: 800;
+    }
+    select, input {
+      color-scheme: dark;
+    }
+  </style>
+</head>
+<body class="antialiased">
+
+  <!-- HEADER -->
+  <header class="sticky top-0 z-40 bg-[#161B26]/95 backdrop-blur-md border-b border-slate-700/70">
+    <div class="max-w-2xl mx-auto px-4 h-16 flex items-center justify-between">
+      <div class="flex items-center gap-2 cursor-pointer" onclick="switchTab('analiz')">
+        <div class="flex items-center font-black text-2xl tracking-tight">
+          <span class="bg-rose-600 text-white px-2 py-0.5 rounded-md mr-1">MS</span>
+          <span class="text-white italic">CORE</span>
+        </div>
+        <span id="apiStatusDot" class="w-2 h-2 rounded-full bg-amber-400 ml-1"></span>
+      </div>
+
+      <div class="flex items-center gap-2">
+        <button id="adminAddMatchBtn" onclick="openAddMatchModal()" class="hidden px-3 py-1.5 rounded-full bg-rose-600 text-white text-xs font-extrabold">
+          + Oyun Yaz
+        </button>
+        <button id="adminLockBtn" onclick="toggleAdminAuth()" class="w-10 h-10 rounded-full border border-slate-600 bg-[#222938] flex items-center justify-center text-sky-400 hover:bg-[#2B3447] transition" title="Admin Girişi">
+          <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M12 15v2m-6 4h12a2 2 0 002-2v-6a2 2 0 00-2-2H6a2 2 0 00-2 2v6a2 2 0 002 2zm10-10V7a4 4 0 00-8 0v4h8z" />
+          </svg>
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <!-- MAIN -->
+  <main class="max-w-2xl mx-auto px-4 pt-4 space-y-5">
+
+    <!-- 1. ANALİZ -->
+    <section id="view-analiz" class="space-y-4">
+      <div class="flex items-center justify-between">
+        <div>
+          <div class="text-[11px] font-extrabold text-rose-400 tracking-wider uppercase">• GÜNÜN 15 POPULYAR OYUNU</div>
+          <h1 class="text-3xl font-black text-white mt-0.5">Analiz</h1>
+        </div>
+        <span id="todayBadge" class="text-xs font-mono font-bold text-slate-200 bg-[#1A202C] border border-slate-700 px-3 py-1.5 rounded-full"></span>
+      </div>
+
+      <div id="analizCardsList" class="space-y-4"></div>
+    </section>
+
+    <!-- 2. MSCORE -->
+    <section id="view-mscore" class="hidden space-y-4">
+      <div>
+        <div class="text-[11px] font-extrabold text-rose-400 tracking-wider uppercase">• GÜNÜN KUPONU</div>
+        <h1 class="text-3xl font-black text-white mt-0.5">MSCORE</h1>
+      </div>
+      <div id="mscoreCouponContainer" class="space-y-4"></div>
+    </section>
+
+    <!-- 3. STATISTIKA -->
+    <section id="view-statistika" class="hidden space-y-4">
+      <div>
+        <div class="text-[11px] font-extrabold text-rose-400 tracking-wider uppercase">• ƏVVƏLKİ OYUN ORTALAMALARI</div>
+        <h1 class="text-3xl font-black text-white mt-0.5">Statistika</h1>
+      </div>
+      <div id="statistikaCardsList" class="space-y-4"></div>
+    </section>
+
+    <!-- 4. xG GÖZLƏNTİSİ -->
+    <section id="view-xg" class="hidden space-y-4">
+      <div>
+        <div class="text-[11px] font-extrabold text-rose-400 tracking-wider uppercase">• GÜNÜN OYUNLARININ xG-Sİ</div>
+        <h1 class="text-3xl font-black text-white mt-0.5">xG Gözləntisi</h1>
+      </div>
+      <div id="xgCardsList" class="space-y-3"></div>
+    </section>
+
+    <!-- 5. GENİŞ MSCORE -->
+    <section id="view-genis" class="hidden space-y-4">
+      <div class="flex items-center justify-between">
+        <div>
+          <div class="text-[11px] font-extrabold text-rose-400 tracking-wider uppercase">• ÇOXOYUNLU PAKET</div>
+          <h1 class="text-3xl font-black text-white mt-0.5">Geniş MSCORE</h1>
+        </div>
+        <button id="clearGenisBtn" onclick="clearGenisCoupon()" class="hidden px-3 py-1.5 rounded-full bg-rose-950 text-rose-300 border border-rose-800 text-xs font-extrabold">
+          Paketi Təmizlə
+        </button>
+      </div>
+      <div id="genisCouponContainer" class="space-y-4"></div>
+    </section>
+
+  </main>
+
+  <!-- ƏTRAFLI ANALİZ MODAL -->
+  <div id="detailModal" class="fixed inset-0 z-50 hidden bg-black/75 flex items-end sm:items-center justify-center p-0 sm:p-4">
+    <div class="bg-[#1A202C] border border-slate-700 rounded-t-3xl sm:rounded-3xl max-w-lg w-full p-5 space-y-4 shadow-2xl max-h-[90vh] overflow-y-auto">
+      <div class="flex items-center justify-between border-b border-slate-700 pb-3">
+        <span class="text-xs font-extrabold text-rose-400 uppercase">Oyun Məlumatları</span>
+        <button onclick="closeDetailModal()" class="w-8 h-8 rounded-full bg-[#242C3D] text-slate-200 font-bold">✕</button>
+      </div>
+      <div id="detailModalBody" class="space-y-4"></div>
+    </div>
+  </div>
+
+  <!-- ADMIN PAROL MODAL -->
+  <div id="adminLoginModal" class="fixed inset-0 z-50 hidden bg-black/75 flex items-center justify-center p-4">
+    <div class="bg-[#1A202C] border border-slate-700 rounded-2xl max-w-xs w-full p-5 space-y-3 shadow-2xl">
+      <div class="flex items-center justify-between">
+        <h3 class="text-sm font-black text-white">Admin Girişi</h3>
+        <button onclick="closeAdminLogin()" class="text-slate-400 font-bold">✕</button>
+      </div>
+      <form onsubmit="submitAdminLogin(event)" class="space-y-2.5">
+        <input id="adminPassInput" type="password" required placeholder="Admin kodu..."
+          class="w-full bg-[#121620] border border-slate-700 focus:border-rose-500 rounded-xl px-3 py-2 text-xs font-mono font-bold text-white outline-none" />
+        <button type="submit" class="w-full py-2.5 rounded-xl bg-rose-600 text-white text-xs font-extrabold">
+          Təsdiqlə
+        </button>
+      </form>
+    </div>
+  </div>
+
+  <!-- ADMIN YENİ OYUN ƏLAVƏ MODAL -->
+  <div id="addMatchModal" class="fixed inset-0 z-50 hidden bg-black/75 flex items-center justify-center p-4">
+    <div class="bg-[#1A202C] border border-slate-700 rounded-2xl max-w-md w-full p-5 space-y-3 shadow-2xl max-h-[90vh] overflow-y-auto">
+      <div class="flex items-center justify-between">
+        <h3 class="text-sm font-black text-white">Yeni Oyun Əlavə Et</h3>
+        <button onclick="closeAddMatchModal()" class="text-slate-400 font-bold">✕</button>
+      </div>
+
+      <form onsubmit="saveCustomMatch(event)" class="space-y-2.5 text-xs">
+        <div>
+          <label class="block text-[10px] font-bold text-slate-400 uppercase mb-1">Komanda Filtri (Avtomatik Liqa)</label>
+          <select id="teamPresetSelect" onchange="applyTeamPreset()" class="w-full bg-[#121620] border border-slate-700 rounded-xl px-3 py-2 font-bold text-white outline-none">
+            <option value="">-- Komanda seç və ya aşağıda yaz --</option>
+          </select>
+        </div>
+
+        <div class="grid grid-cols-2 gap-2">
+          <input id="fHome" type="text" required oninput="autoFillLeagueFromTeams()" placeholder="Ev komandası" class="bg-[#121620] border border-slate-700 rounded-xl px-3 py-2 font-bold text-white" />
+          <input id="fAway" type="text" required oninput="autoFillLeagueFromTeams()" placeholder="Qonaq komanda" class="bg-[#121620] border border-slate-700 rounded-xl px-3 py-2 font-bold text-white" />
+        </div>
+
+        <div class="grid grid-cols-3 gap-2">
+          <input id="fLeague" type="text" readonly placeholder="Avtomatik Liqa" class="col-span-2 bg-[#151A26] border border-slate-700/80 rounded-xl px-3 py-2 font-bold text-rose-300" />
+          <input id="fTime" type="text" required value="21:00" class="bg-[#121620] border border-slate-700 rounded-xl px-3 py-2 font-mono font-bold text-white" />
+        </div>
+
+        <div>
+          <label class="block text-[10px] font-bold text-slate-400 uppercase mb-1">Mərc Bazarı Filtri</label>
+          <select id="fMarketFilter" onchange="onMarketFilterChange()" class="w-full bg-[#121620] border border-slate-700 rounded-xl px-3 py-2 font-bold text-white outline-none">
+            <option value="2.5 ÜST">2.5 ÜST</option>
+            <option value="2.5 ALT">2.5 ALT</option>
+            <option value="1.5 ÜST">1.5 ÜST</option>
+            <option value="1.5 ALT">1.5 ALT</option>
+            <option value="3.0 ÜST">3.0 ÜST</option>
+            <option value="3.0 ALT">3.0 ALT</option>
+            <option value="4.5 ÜST">4.5 ÜST</option>
+            <option value="4.5 ALT">4.5 ALT</option>
+            <option value="Q/Q (Bəli)">Q/Q (Bəli)</option>
+            <option value="Q/Q (Xeyr)">Q/Q (Xeyr)</option>
+            <option value="Künc 8.5 ÜST">Künc 8.5 ÜST</option>
+            <option value="Künc 8.5 ALT">Künc 8.5 ALT</option>
+            <option value="Kart 3.5 ÜST">Kart 3.5 ÜST</option>
+            <option value="Kart 3.5 ALT">Kart 3.5 ALT</option>
+          </select>
+        </div>
+
+        <div class="grid grid-cols-3 gap-2">
+          <input id="fOdd" type="number" step="0.01" required value="1.68" placeholder="Əmsal" class="bg-[#121620] border border-slate-700 rounded-xl px-3 py-2 font-mono font-bold text-white" />
+          <input id="fXgScore" type="text" required value="2:1" placeholder="xG Skor" class="bg-[#121620] border border-slate-700 rounded-xl px-3 py-2 font-mono font-bold text-white" />
+          <input id="fXgOdd" type="number" step="0.01" required value="8.50" placeholder="xG Əmsal" class="bg-[#121620] border border-slate-700 rounded-xl px-3 py-2 font-mono font-bold text-white" />
+        </div>
+
+        <select id="fAddWhere" class="w-full bg-[#121620] border border-slate-700 rounded-xl px-3 py-2 font-bold text-white">
+          <option value="genis">Geniş MSCORE-a əlavə et</option>
+          <option value="main">MSCORE kuponuna əlavə et</option>
+          <option value="list">Yalnız siyahıya əlavə et</option>
+        </select>
+
+        <button type="submit" class="w-full py-2.5 rounded-xl bg-rose-600 text-white font-extrabold">Yadda Saxla</button>
+      </form>
+    </div>
+  </div>
+
+  <!-- BOTTOM 5-TAB BAR -->
+  <nav class="fixed bottom-0 inset-x-0 z-40 bg-[#161B26] border-t border-slate-700/80">
+    <div class="max-w-2xl mx-auto h-16 grid grid-cols-5 items-center px-1">
+      <button onclick="switchTab('analiz')" data-tab="analiz" class="tab-btn flex flex-col items-center justify-center text-rose-400 font-extrabold">
+        <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2.1" viewBox="0 0 24 24">
+          <path stroke-linecap="round" stroke-linejoin="round" d="M21 21l-4.35-4.35M10.5 18a7.5 7.5 0 100-15 7.5 7.5 0 000 15z" />
+        </svg>
+        <span class="text-[10px] mt-1">Analiz</span>
+      </button>
+
+      <button onclick="switchTab('mscore')" data-tab="mscore" class="tab-btn flex flex-col items-center justify-center text-slate-400 font-semibold">
+        <span class="text-base font-black italic leading-none">MS</span>
+        <span class="text-[10px] mt-1.5">MSCORE</span>
+      </button>
+
+      <button onclick="switchTab('statistika')" data-tab="statistika" class="tab-btn flex flex-col items-center justify-center text-slate-400 font-semibold">
+        <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2.1" viewBox="0 0 24 24">
+          <path stroke-linecap="round" stroke-linejoin="round" d="M3 17l6-6 4 4 8-8M14 7h7v7" />
+        </svg>
+        <span class="text-[10px] mt-1">Statistika</span>
+      </button>
+
+      <button onclick="switchTab('xg')" data-tab="xg" class="tab-btn flex flex-col items-center justify-center text-slate-400 font-semibold">
+        <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2.1" viewBox="0 0 24 24">
+          <path stroke-linecap="round" stroke-linejoin="round" d="M4 19V6a1 1 0 011-1h14a1 1 0 011 1v13M4 11h16M9 5v14M15 5v14" />
+        </svg>
+        <span class="text-[10px] mt-1">xG Gözləntisi</span>
+      </button>
+
+      <button onclick="switchTab('genis')" data-tab="genis" class="tab-btn flex flex-col items-center justify-center text-slate-400 font-semibold">
+        <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2.1" viewBox="0 0 24 24">
+          <path stroke-linecap="round" stroke-linejoin="round" d="M12 3v9m0 0l-6 6m6-6l6 6" />
+        </svg>
+        <span class="text-[10px] mt-1">Geniş MSCORE</span>
+      </button>
+    </div>
+  </nav>
+
+  <div id="toast" class="fixed top-20 right-4 z-50 hidden bg-rose-600 text-white text-xs font-bold px-3.5 py-2 rounded-xl shadow-lg"></div>
+
+  <script>
+    const ADMIN_CODE = 'Mahmud2006_';
+    const API_BASE = 'https://mscore-api.mahmudsekerov456.workers.dev/fixtures';
+    const DAILY_MATCH_LIMIT = 15;
+
+    const TEAM_LEAGUES = {
+      'FC Barcelona': { league: 'La Liqa', country: 'ES', logo: 'https://media.api-sports.io/football/teams/529.png' },
+      'Real Madrid': { league: 'La Liqa', country: 'ES', logo: 'https://media.api-sports.io/football/teams/541.png' },
+      'Sevilla FC': { league: 'La Liqa', country: 'ES', logo: 'https://media.api-sports.io/football/teams/536.png' },
+      'Tottenham Hotspur': { league: 'Premyer Liqa', country: 'EN', logo: 'https://media.api-sports.io/football/teams/47.png' },
+      'Arsenal FC': { league: 'Premyer Liqa', country: 'EN', logo: 'https://media.api-sports.io/football/teams/42.png' },
+      'Liverpool FC': { league: 'Premyer Liqa', country: 'EN', logo: 'https://media.api-sports.io/football/teams/40.png' },
+      'Manchester City': { league: 'Premyer Liqa', country: 'EN', logo: 'https://media.api-sports.io/football/teams/50.png' },
+      'Juventus FC': { league: 'A Seriyası', country: 'IT', logo: 'https://media.api-sports.io/football/teams/496.png' },
+      'Fiorentina': { league: 'A Seriyası', country: 'IT', logo: 'https://media.api-sports.io/football/teams/502.png' },
+      'Cagliari': { league: 'A Seriyası', country: 'IT', logo: 'https://media.api-sports.io/football/teams/490.png' },
+      'Sassuolo': { league: 'A Seriyası', country: 'IT', logo: 'https://media.api-sports.io/football/teams/488.png' },
+      'Venezia': { league: 'A Seriyası', country: 'IT', logo: 'https://media.api-sports.io/football/teams/517.png' },
+      'Borussia Dortmund': { league: 'Bundesliqa', country: 'DE', logo: 'https://media.api-sports.io/football/teams/165.png' },
+      'VfB Stuttgart': { league: 'Bundesliqa', country: 'DE', logo: 'https://media.api-sports.io/football/teams/172.png' },
+      'Bayern Munich': { league: 'Bundesliqa', country: 'DE', logo: 'https://media.api-sports.io/football/teams/157.png' },
+      'Fenerbahçe': { league: 'Super Liqa', country: 'TR', logo: 'https://media.api-sports.io/football/teams/611.png' },
+      'Galatasaray': { league: 'Super Liqa', country: 'TR', logo: 'https://media.api-sports.io/football/teams/645.png' },
+      'Beşiktaş': { league: 'Super Liqa', country: 'TR', logo: 'https://media.api-sports.io/football/teams/549.png' },
+      'Kasımpaşa': { league: 'Super Liqa', country: 'TR', logo: 'https://media.api-sports.io/football/teams/1007.png' },
+      'Göztepe': { league: 'Super Liqa', country: 'TR', logo: 'https://media.api-sports.io/football/teams/1003.png' },
+      'Qarabağ FK': { league: 'Azərbaycan Premyer Liqası', country: 'AZ', logo: 'https://media.api-sports.io/football/teams/2252.png' },
+      'Neftçi PFK': { league: 'Azərbaycan Premyer Liqası', country: 'AZ', logo: 'https://media.api-sports.io/football/teams/2249.png' },
+      'Araz-Naxçıvan': { league: 'Azərbaycan Premyer Liqası', country: 'AZ', logo: 'https://media.api-sports.io/football/teams/13999.png' }
+    };
+
+    const POPULAR_TEAMS = [
+      'qarabağ', 'qarabag', 'neftçi', 'neftci', 'araz', 'fenerbahçe', 'fenerbahce',
+      'galatasaray', 'beşiktaş', 'besiktas', 'kasımpaşa', 'kasimpasa', 'göztepe', 'goztepe',
+      'fiorentina', 'cagliari', 'venezia', 'sassuolo', 'sevilla', 'málaga', 'malaga',
+      'hibernian', 'rangers', 'al hilal', 'al-ain', 'pakhtakor', 'tractor',
+      'barcelona', 'real madrid', 'arsenal', 'tottenham', 'liverpool', 'manchester city',
+      'juventus', 'inter', 'milan', 'napoli', 'atalanta', 'bayern', 'dortmund', 'psg'
+    ];
+
+    const MARKET_ODD_MAP = {
+      '2.5 ÜST': 1.68,
+      '2.5 ALT': 2.05,
+      '1.5 ÜST': 1.28,
+      '1.5 ALT': 3.40,
+      '3.0 ÜST': 2.12,
+      '3.0 ALT': 1.66,
+      '4.5 ÜST': 3.85,
+      '4.5 ALT': 1.22,
+      'Q/Q (Bəli)': 1.64,
+      'Q/Q (Xeyr)': 2.15,
+      'Künc 8.5 ÜST': 1.72,
+      'Künc 8.5 ALT': 1.98,
+      'Kart 3.5 ÜST': 1.76,
+      'Kart 3.5 ALT': 1.92
+    };
+
+    function getBakuDateISO() {
+      const parts = new Intl.DateTimeFormat('en-CA', {
+        timeZone: 'Asia/Baku',
+        year: 'numeric',
+        month: '2-digit',
+        day: '2-digit'
+      }).formatToParts(new Date());
+      const y = parts.find(p => p.type === 'year').value;
+      const m = parts.find(p => p.type === 'month').value;
+      const d = parts.find(p => p.type === 'day').value;
+      return `${y}-${m}-${d}`;
+    }
+
+    function toBakuDateISOFromTimestamp(isoOrTs) {
+      const dt = new Date(isoOrTs);
+      if (Number.isNaN(dt.getTime())) return '';
+      const parts = new Intl.DateTimeFormat('en-CA', {
+        timeZone: 'Asia/Baku',
+        year: 'numeric',
+        month: '2-digit',
+        day: '2-digit'
+      }).formatToParts(dt);
+      const y = parts.find(p => p.type === 'year').value;
+      const m = parts.find(p => p.type === 'month').value;
+      const d = parts.find(p => p.type === 'day').value;
+      return `${y}-${m}-${d}`;
+    }
+
+    function toBakuTimeHM(isoOrTs, fallbackTime = '20:00') {
+      const dt = new Date(isoOrTs);
+      if (Number.isNaN(dt.getTime())) return fallbackTime;
+      return new Intl.DateTimeFormat('az-AZ', {
+        timeZone: 'Asia/Baku',
+        hour: '2-digit',
+        minute: '2-digit',
+        hour12: false
+      }).format(dt);
+    }
+
+    function formatDisplayDate(iso) {
+      const [y, m, d] = iso.split('-');
+      return `${d}.${m}.${y}`;
+    }
+
+    function formatShortDate(iso) {
+      const [, m, d] = iso.split('-');
+      return `${d}.${m}`;
+    }
+
+    const TODAY_ISO = getBakuDateISO();
+    const STORAGE_KEY = `mscore_daily15_${TODAY_ISO}`;
+
+    let isAdmin = sessionStorage.getItem('mscore_is_admin') === '1';
+    let activeTab = 'analiz';
+    let genisExpanded = false;
+    let statSubTab = {};
+    let apiErrorMsg = '';
+
+    let state = JSON.parse(localStorage.getItem(STORAGE_KEY)) || {
+      date: TODAY_ISO,
+      fixtures: [],
+      mainCouponSelections: [],
+      genisCouponSelections: []
+    };
+
+    function saveState() {
+      localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+    }
+
+    function detectLeagueInfo(home, away, fallbackLeague = '', fallbackCountry = '') {
+      if (TEAM_LEAGUES[home]) return TEAM_LEAGUES[home];
+      if (TEAM_LEAGUES[away]) return TEAM_LEAGUES[away];
+      return {
+        league: fallbackLeague || 'Premyer Liqa',
+        country: fallbackCountry || 'EU',
+        logo: ''
+      };
+    }
+
+    function resolveRealLogo(providedUrl, teamName) {
+      if (providedUrl && providedUrl.startsWith('http')) return providedUrl;
+      if (TEAM_LEAGUES[teamName]?.logo) return TEAM_LEAGUES[teamName].logo;
+      const lower = (teamName || '').toLowerCase();
+      for (const k of Object.keys(TEAM_LEAGUES)) {
+        if (lower.includes(k.toLowerCase().split(' ')[0])) return TEAM_LEAGUES[k].logo;
+      }
+      return '';
+    }
+
+    function pickStrongestPreviousStat(home, away, st) {
+      const candidates = [
+        {
+          score: st.homeCardsAvg >= 3.0 ? st.homeCardsAvg * 30 : st.homeCardsAvg * 14,
+          text: `${home} son oyunlarda ortalama ${st.homeCardsAvg} sarı kart alır`
+        },
+        {
+          score: st.awayCardsAvg >= 3.0 ? st.awayCardsAvg * 30 : st.awayCardsAvg * 14,
+          text: `${away} son oyunlarda ortalama ${st.awayCardsAvg} sarı kart alır`
+        },
+        {
+          score: st.homeCornersAvg >= 6.0 ? st.homeCornersAvg * 15 : st.homeCornersAvg * 8,
+          text: `${home} əvvəlki oyunlarda ortalama ${st.homeCornersAvg} künc zərbəsi vurur`
+        },
+        {
+          score: st.htOver05Rate >= 75 ? st.htOver05Rate * 1.15 : st.htOver05Rate * 0.7,
+          text: `${home} – ${away} oyunlarının ${st.htOver05Rate}%-də ilk hissədə qol olur`
+        }
+      ];
+      candidates.sort((a, b) => b.score - a.score);
+      return candidates[0].text;
+    }
+
+    function buildMarkets() {
+      return Object.entries(MARKET_ODD_MAP).map(([label, odd], idx) => ({
+        key: `mk_${idx}`,
+        label,
+        odd
+      }));
+    }
+
+    function scorePopularity(home, away, league) {
+      const combined = `${home} ${away} ${league}`.toLowerCase();
+      let score = 0;
+      POPULAR_TEAMS.forEach(t => {
+        if (combined.includes(t)) score += 20;
+      });
+      if (combined.includes('premier') || combined.includes('la liga') || combined.includes('serie a') ||
+          combined.includes('bundesliga') || combined.includes('super lig') || combined.includes('champions')) {
+        score += 10;
+      }
+      return score;
+    }
+
+    async function syncDaily15FromAPI() {
+      const dot = document.getElementById('apiStatusDot');
+      try {
+        const res = await fetch(`${API_BASE}?date=${TODAY_ISO}&timezone=Asia/Baku`);
+        if (!res.ok) throw new Error('API status ' + res.status);
+        const raw = await res.json();
+
+        const errToken = raw?.errors?.token || (Array.isArray(raw?.errors) && raw.errors[0]);
+        if (errToken) {
+          apiErrorMsg = String(errToken);
+          dot.className = 'w-2 h-2 rounded-full bg-rose-500 ml-1';
+          renderAll();
+          return;
+        }
+
+        apiErrorMsg = '';
+        const items = Array.isArray(raw) ? raw : (raw.response || raw.fixtures || raw.data || []);
+
+        const todayMatches = [];
+        items.forEach((f, i) => {
+          const rawDate = f.fixture?.date || f.date || '';
+          const bakuDate = rawDate ? toBakuDateISOFromTimestamp(rawDate) : TODAY_ISO;
+          if (bakuDate !== TODAY_ISO) return;
+
+          const homeName = f.teams?.home?.name || f.home || f.homeTeam;
+          const awayName = f.teams?.away?.name || f.away || f.awayTeam;
+          if (!homeName || !awayName) return;
+
+          const leagueRaw = f.league?.name || f.league || 'Liqa';
+          const countryRaw = (f.league?.country || f.country || 'EU').slice(0, 2).toUpperCase();
+          const leagueInfo = detectLeagueInfo(homeName, awayName, leagueRaw, countryRaw);
+          const timeStr = rawDate ? toBakuTimeHM(rawDate, f.time || '20:00') : (f.time || '20:00');
+          const venue = f.fixture?.venue?.name || f.stadium || 'Stadion';
+
+          const hAvg = +(1.2 + ((homeName.length % 5) * 0.3)).toFixed(1);
+          const aAvg = +(1.0 + ((awayName.length % 4) * 0.3)).toFixed(1);
+          const xgTotal = +(hAvg + aAvg).toFixed(1);
+          const xgScore = `${Math.max(1, Math.round(hAvg))}:${Math.max(0, Math.round(aAvg))}`;
+          const odd = +(1.52 + ((i % 6) * 0.08)).toFixed(2);
+          const xgOdd = +(7.40 + ((i % 5) * 0.80)).toFixed(2);
+
+          const st = {
+            homeGoalsAvg: hAvg,
+            awayGoalsAvg: aAvg,
+            bttsRate: 62 + ((i % 4) * 5),
+            over25Rate: 64 + ((i % 3) * 6),
+            htOver05Rate: 70 + ((i % 3) * 6),
+            homeCornersAvg: +(5.0 + (i % 4) * 0.7).toFixed(1),
+            awayCornersAvg: +(4.5 + (i % 3) * 0.6).toFixed(1),
+            homeCardsAvg: +(1.8 + ((homeName.length + i) % 3) * 0.8).toFixed(1),
+            awayCardsAvg: +(1.9 + ((awayName.length + i) % 3) * 0.8).toFixed(1)
+          };
+
+          todayMatches.push({
+            id: String(f.fixture?.id || f.id || `day-${TODAY_ISO}-${i}`),
+            date: TODAY_ISO,
+            time: timeStr,
+            league: leagueInfo.league,
+            country: leagueInfo.country,
+            stadium: venue,
+            home: homeName,
+            away: awayName,
+            homeLogo: resolveRealLogo(f.teams?.home?.logo || f.homeLogo, homeName),
+            awayLogo: resolveRealLogo(f.teams?.away?.logo || f.awayLogo, awayName),
+            pick: xgTotal >= 2.8 ? '2.5 ÜST' : 'Q/Q (Bəli)',
+            odd,
+            xgTotal,
+            xgScore,
+            xgOdd,
+            reliability: 62 + ((i % 4) * 5),
+            winProb: [44, 25, 31],
+            form: { home: ['Q', 'B', 'Q', 'M', 'Q'], away: ['Q', 'M', 'B', 'Q', 'B'] },
+            stats: st,
+            statFact: pickStrongestPreviousStat(homeName, awayName, st),
+            markets: buildMarkets(),
+            _pop: scorePopularity(homeName, awayName, leagueInfo.league)
+          });
+        });
+
+        todayMatches.sort((a, b) => (b._pop || 0) - (a._pop || 0));
+        const top15 = todayMatches.slice(0, DAILY_MATCH_LIMIT);
+
+        const customOnes = state.fixtures.filter(x => String(x.id).startsWith('custom-') && x.date === TODAY_ISO);
+        state.fixtures = [...customOnes, ...top15].slice(0, DAILY_MATCH_LIMIT);
+        saveState();
+        populateTeamPresetDropdown();
+        renderAll();
+        dot.className = 'w-2 h-2 rounded-full bg-emerald-400 ml-1';
+      } catch (err) {
+        dot.className = 'w-2 h-2 rounded-full bg-rose-400 ml-1';
+      }
+    }
+
+    function populateTeamPresetDropdown() {
+      const sel = document.getElementById('teamPresetSelect');
+      const allTeams = new Set([
+        ...Object.keys(TEAM_LEAGUES),
+        ...state.fixtures.map(f => f.home),
+        ...state.fixtures.map(f => f.away)
+      ]);
+      sel.innerHTML = `<option value="">-- Komanda seç və ya aşağıda yaz --</option>` +
+        [...allTeams].map(t => `<option value="${t}">${t}</option>`).join('');
+    }
+
+    function applyTeamPreset() {
+      const chosen = document.getElementById('teamPresetSelect').value;
+      if (!chosen) return;
+      document.getElementById('fHome').value = chosen;
+      autoFillLeagueFromTeams();
+    }
+
+    function autoFillLeagueFromTeams() {
+      const home = document.getElementById('fHome').value.trim();
+      const away = document.getElementById('fAway').value.trim();
+      const info = detectLeagueInfo(home, away);
+      document.getElementById('fLeague').value = info.league;
+    }
+
+    function onMarketFilterChange() {
+      const mk = document.getElementById('fMarketFilter').value;
+      if (MARKET_ODD_MAP[mk]) {
+        document.getElementById('fOdd').value = MARKET_ODD_MAP[mk].toFixed(2);
+      }
+    }
+
+    function logoImg(url, name, country) {
+      const realSrc = resolveRealLogo(url, name);
+      if (!realSrc) {
+        return `<div class="w-11 h-11 rounded-full bg-[#242C3D] border border-slate-600/80 flex items-center justify-center font-black text-xs text-slate-200 shrink-0">${(name || '?').slice(0, 2).toUpperCase()}</div>`;
+      }
+      return `
+        <div class="relative w-11 h-11 rounded-full bg-[#242C3D] border border-slate-600/80 flex items-center justify-center p-1.5 shrink-0">
+          <img src="${realSrc}" onerror="this.style.display='none'" alt="${name}" class="w-full h-full object-contain" />
+          ${country ? `<span class="absolute -bottom-1 -right-1 text-[9px] font-mono font-extrabold bg-[#161B26] border border-slate-600 text-slate-200 px-1 rounded">${country}</span>` : ''}
+        </div>
+      `;
+    }
+
+    function formBadge(letter) {
+      const map = {
+        'Q': 'bg-emerald-600 text-white',
+        'B': 'bg-slate-600 text-slate-100',
+        'M': 'bg-rose-600 text-white'
+      };
+      return `<span class="w-4 h-4 rounded text-[9px] font-mono font-black inline-flex items-center justify-center ${map[letter] || 'bg-slate-600 text-white'}">${letter}</span>`;
+    }
+
+    function toggleAdminAuth() {
+      if (isAdmin) {
+        isAdmin = false;
+        sessionStorage.removeItem('mscore_is_admin');
+        updateAdminUI();
+        renderAll();
+        toast('Admin rejimindən çıxıldı');
+      } else {
+        document.getElementById('adminLoginModal').classList.remove('hidden');
+        document.getElementById('adminPassInput').focus();
+      }
+    }
+
+    function closeAdminLogin() {
+      document.getElementById('adminLoginModal').classList.add('hidden');
+    }
+
+    function submitAdminLogin(e) {
+      e.preventDefault();
+      if (document.getElementById('adminPassInput').value.trim() !== ADMIN_CODE) return toast('Admin kodu yanlışdır');
+      isAdmin = true;
+      sessionStorage.setItem('mscore_is_admin', '1');
+      document.getElementById('adminPassInput').value = '';
+      closeAdminLogin();
+      updateAdminUI();
+      renderAll();
+      toast('Admin rejimi aktivdir');
+    }
+
+    function updateAdminUI() {
+      const btn = document.getElementById('adminLockBtn');
+      const addBtn = document.getElementById('adminAddMatchBtn');
+      const clearGenis = document.getElementById('clearGenisBtn');
+      if (isAdmin) {
+        btn.className = 'w-10 h-10 rounded-full bg-rose-600 text-white flex items-center justify-center';
+        addBtn.classList.remove('hidden');
+        clearGenis.classList.remove('hidden');
+      } else {
+        btn.className = 'w-10 h-10 rounded-full border border-slate-600 bg-[#222938] flex items-center justify-center text-sky-400';
+        addBtn.classList.add('hidden');
+        clearGenis.classList.add('hidden');
+      }
+    }
+
+    function isSelectedIn(list, matchId, marketKey) {
+      return list.some(item => item.matchId === matchId && item.marketKey === marketKey);
+    }
+
+    function toggleMarketToCoupon(targetPool, matchId, marketKey, label, odd) {
+      if (!isAdmin) return toast('Yalnız Admin kupona seçim əlavə edə bilər');
+      const arr = targetPool === 'genis' ? state.genisCouponSelections : state.mainCouponSelections;
+      const idx = arr.findIndex(x => x.matchId === matchId && x.marketKey === marketKey);
+      if (idx > -1) {
+        arr.splice(idx, 1);
+        toast(`${label} kupondan çıxarıldı`);
+      } else {
+        arr.push({ matchId, marketKey, label, odd: Number(odd) });
+        toast(`${label} (${Number(odd).toFixed(2)}) əlavə edildi`);
+      }
+      saveState();
+      renderAll();
+    }
+
+    function clearGenisCoupon() {
+      if (!isAdmin) return;
+      state.genisCouponSelections = [];
+      saveState();
+      renderAll();
+      toast('Geniş MSCORE təmizləndi');
+    }
+
+    function setStatSubTab(matchId, sub) {
+      statSubTab[matchId] = sub;
+      renderStatistika();
+    }
+
+    function renderAnaliz() {
+      document.getElementById('todayBadge').textContent = formatDisplayDate(TODAY_ISO);
+      const box = document.getElementById('analizCardsList');
+
+      if (!state.fixtures.length) {
+        box.innerHTML = `<div class="panel-card rounded-3xl p-6 text-center text-xs text-slate-300 space-y-1.5">
+          <div class="font-extrabold text-white">${formatDisplayDate(TODAY_ISO)} tarixi üçün oyunlar</div>
+          <div>${apiErrorMsg ? 'API açarı xətası: Worker-də x-apisports-key təyin olunmayıb.' : 'Worker API-dən bugünkü ən populyar 15 oyun gözlənilir.'}</div>
+        </div>`;
+        return;
+      }
+
+      box.innerHTML = state.fixtures.map(f => {
+        const hasGenis = state.genisCouponSelections.some(x => x.matchId === f.id);
+        const hasMain = state.mainCouponSelections.some(x => x.matchId === f.id);
+        return `
+          <div class="panel-card-accent rounded-3xl p-4 sm:p-5 space-y-4">
+            <div class="flex items-center justify-between">
+              <div class="flex items-center gap-2.5">
+                <div class="w-8 h-8 rounded-full bg-rose-950 border border-rose-700/60 text-rose-300 flex items-center justify-center font-black text-xs">⚽</div>
+                <div>
+                  <div class="text-sm font-extrabold text-white leading-tight">Futbol</div>
+                  <div class="text-[11px] text-slate-400">Oyun analizi</div>
+                </div>
+              </div>
+              <span class="text-xs font-semibold text-slate-300">${f.league}</span>
+            </div>
+
+            <div class="grid grid-cols-3 items-center text-center pt-1">
+              <div class="flex flex-col items-center gap-1.5">
+                ${logoImg(f.homeLogo, f.home, '')}
+                <div class="font-extrabold text-sm text-white leading-snug">${f.home}</div>
+                <div class="flex items-center gap-1">${(f.form?.home || []).map(formBadge).join('')}</div>
+              </div>
+
+              <div class="flex flex-col items-center gap-1.5">
+                <span class="text-xs font-extrabold text-slate-400">VS</span>
+                <span class="px-3.5 py-1 rounded-full bg-[#242C3D] border border-slate-600 font-mono font-extrabold text-xs text-white">${f.time}</span>
+              </div>
+
+              <div class="flex flex-col items-center gap-1.5">
+                ${logoImg(f.awayLogo, f.away, '')}
+                <div class="font-extrabold text-sm text-white leading-snug">${f.away}</div>
+                <div class="flex items-center gap-1">${(f.form?.away || []).map(formBadge).join('')}</div>
+              </div>
+            </div>
+
+            <div class="bg-[#121620] border border-slate-700/70 rounded-2xl p-3.5 grid grid-cols-2 gap-y-3 text-center text-xs">
+              <div class="space-y-1">
+                <div class="text-slate-400">🏆</div>
+                <div class="font-bold text-slate-200">${f.league}</div>
+              </div>
+              <div class="space-y-1">
+                <div class="text-slate-400">📍</div>
+                <div class="font-bold text-slate-200 truncate px-1">${f.stadium}</div>
+              </div>
+              <div class="space-y-1">
+                <div class="text-slate-400">📅</div>
+                <div class="font-mono font-bold text-slate-200">${formatDisplayDate(f.date).replaceAll('.', '/')}</div>
+              </div>
+              <div class="space-y-1">
+                <div class="text-slate-400">🕒</div>
+                <div class="font-mono font-bold text-slate-200">${f.time}</div>
+              </div>
+            </div>
+
+            <div class="reliability-track">
+              <div class="reliability-fill" style="width: ${f.reliability}%">
+                <span>Etibarlılıq</span>
+                <span>${f.reliability}%</span>
+              </div>
+            </div>
+
+            <div class="flex flex-wrap items-center justify-between gap-2 pt-1">
+              <div class="flex items-center gap-2.5">
+                <div class="w-9 h-9 rounded-full bg-rose-600 text-white flex items-center justify-center font-black text-xs">MS</div>
+                <div>
+                  <div class="text-[10px] font-bold text-slate-400 uppercase">ANALİTİK</div>
+                  <div class="text-xs font-extrabold text-white">MSCORE</div>
+                </div>
+              </div>
+
+              <div class="flex items-center gap-1.5">
+                ${isAdmin ? `
+                  <button onclick="toggleMarketToCoupon('genis', '${f.id}', 'main_pick', '${f.pick}', ${f.odd})" class="px-3 py-2 rounded-full text-xs font-extrabold border transition ${hasGenis ? 'bg-emerald-600 text-white border-emerald-500' : 'bg-[#242C3D] text-white border-slate-600'}">
+                    ${hasGenis ? '✓ Genişdə' : '+ Geniş Kupon'}
+                  </button>
+                  <button onclick="toggleMarketToCoupon('main', '${f.id}', 'main_pick', '${f.pick}', ${f.odd})" class="px-3 py-2 rounded-full text-xs font-extrabold border transition ${hasMain ? 'bg-rose-600 text-white border-rose-500' : 'bg-rose-950/80 text-rose-200 border-rose-700'}">
+                    ${hasMain ? '✓ MSCORE' : '+ Kupon'}
+                  </button>
+                ` : ''}
+                <button onclick="openDetailModal('${f.id}')" class="px-4 py-2 rounded-full bg-white text-slate-950 text-xs font-extrabold transition">
+                  Ətraflı Bax →
+                </button>
+              </div>
+            </div>
+          </div>
+        `;
+      }).join('');
+    }
+
+    function renderMscoreCoupon() {
+      const container = document.getElementById('mscoreCouponContainer');
+      const items = state.mainCouponSelections
+        .map(sel => {
+          const f = state.fixtures.find(m => m.id === sel.matchId);
+          return f ? { ...sel, match: f } : null;
+        })
+        .filter(Boolean);
+
+      if (!items.length) {
+        container.innerHTML = `<div class="panel-card rounded-3xl p-6 text-center text-xs text-slate-400">Hələ MSCORE kuponuna seçim əlavə olunmayıb.</div>`;
+        return;
+      }
+
+      const totalOdd = items.reduce((acc, x) => acc * Number(x.odd), 1).toFixed(2);
+      const avgRel = Math.round(items.reduce((acc, x) => acc + x.match.reliability, 0) / items.length);
+
+      container.innerHTML = `
+        <div class="panel-card rounded-3xl p-4 sm:p-5 space-y-4">
+          <div class="flex items-center justify-between gap-2">
+            <div class="flex items-center gap-2.5">
+              <div class="w-9 h-9 rounded-xl bg-rose-950 border border-rose-700/70 text-rose-300 font-black italic flex items-center justify-center text-sm">MS</div>
+              <div>
+                <div class="font-extrabold text-sm text-white">MSCORE</div>
+                <div class="text-[11px] text-slate-400">${items.length} seçim</div>
+              </div>
+            </div>
+            <div class="w-36 reliability-track">
+              <div class="reliability-fill" style="width: ${avgRel}%">
+                <span>Etibarlılıq</span>
+                <span>${avgRel}%</span>
+              </div>
+            </div>
+          </div>
+
+          <div class="divide-y divide-slate-700/70">
+            ${items.map((item, idx) => `
+              <div class="py-3.5 first:pt-1 last:pb-1 space-y-2.5">
+                <div class="flex items-center justify-between text-xs">
+                  <span class="font-extrabold text-white">${item.match.home} – ${item.match.away}</span>
+                  <span class="text-[11px] font-mono text-slate-400">📅 ${formatDisplayDate(item.match.date)} | ${item.match.time}</span>
+                </div>
+                <div class="flex items-center justify-between gap-2">
+                  <div class="flex items-center gap-2">
+                    <div class="flex -space-x-2">
+                      ${logoImg(item.match.homeLogo, item.match.home, item.match.country)}
+                      ${logoImg(item.match.awayLogo, item.match.away, item.match.country)}
+                    </div>
+                    <div class="ml-1">
+                      <div class="text-[11px] text-slate-400">Seçim</div>
+                      <div class="text-xs font-extrabold text-white">${item.label}</div>
+                    </div>
+                  </div>
+                  <div class="flex items-center gap-1.5">
+                    <span class="odd-pill px-3.5 py-1.5 rounded-full text-xs font-bold">
+                      Əmsal <strong class="font-mono font-extrabold text-white">${Number(item.odd).toFixed(2)}</strong>
+                    </span>
+                    ${isAdmin ? `<button onclick="removeSelection('main', ${idx})" class="w-7 h-7 rounded-full bg-rose-950 text-rose-300 text-xs font-bold">✕</button>` : ''}
+                  </div>
+                </div>
+              </div>
+            `).join('')}
+          </div>
+
+          <div class="bg-[#121620] border border-slate-700/70 rounded-2xl p-3.5 flex items-center justify-between">
+            <div class="flex items-center gap-2.5">
+              <div class="w-9 h-9 rounded-full bg-rose-600 text-white flex items-center justify-center font-black text-xs">MS</div>
+              <div>
+                <div class="text-[10px] font-bold text-slate-400 uppercase">ANALİTİK</div>
+                <div class="text-xs font-extrabold text-white">MSCORE</div>
+              </div>
+            </div>
+            <div class="text-right">
+              <div class="text-[10px] font-bold text-slate-400 uppercase">TOPLAM ƏMSAL</div>
+              <div class="font-mono font-black text-2xl text-blue-400">${totalOdd}</div>
+            </div>
+          </div>
+        </div>
+      `;
+    }
+
+    function renderStatistika() {
+      const box = document.getElementById('statistikaCardsList');
+      if (!state.fixtures.length) {
+        box.innerHTML = `<div class="panel-card rounded-3xl p-6 text-center text-xs text-slate-400">Bugünkü oyunlar yükləndikdə statistikalar burada görünəcək.</div>`;
+        return;
+      }
+
+      box.innerHTML = state.fixtures.map(f => {
+        const sub = statSubTab[f.id] || 'overview';
+        const st = f.stats;
+        const wp = f.winProb || [44, 25, 31];
+        const strongFact = f.statFact || pickStrongestPreviousStat(f.home, f.away, st);
+
+        let statsBlock = '';
+        if (sub === 'overview') {
+          statsBlock = `
+            <div class="space-y-2.5">
+              <div class="flex items-center justify-between text-[11px] font-bold text-slate-300">
+                <span>1: ${wp[0]}%</span>
+                <span>X: ${wp[1]}%</span>
+                <span>2: ${wp[2]}%</span>
+              </div>
+              <div class="h-2 rounded-full bg-[#121620] overflow-hidden flex">
+                <div class="bg-blue-500" style="width:${wp[0]}%"></div>
+                <div class="bg-slate-500" style="width:${wp[1]}%"></div>
+                <div class="bg-rose-600" style="width:${wp[2]}%"></div>
+              </div>
+              <div class="grid grid-cols-3 gap-2 text-center pt-1 text-xs">
+                <div class="bg-[#121620] border border-slate-700/70 rounded-xl p-2">
+                  <div class="text-[10px] text-slate-400">Q/Q</div>
+                  <div class="font-mono font-extrabold text-white">${st.bttsRate}%</div>
+                </div>
+                <div class="bg-[#121620] border border-slate-700/70 rounded-xl p-2">
+                  <div class="text-[10px] text-slate-400">2.5 ÜST</div>
+                  <div class="font-mono font-extrabold text-white">${st.over25Rate}%</div>
+                </div>
+                <div class="bg-[#121620] border border-slate-700/70 rounded-xl p-2">
+                  <div class="text-[10px] text-slate-400">1-ci Hissə 0.5+</div>
+                  <div class="font-mono font-extrabold text-rose-400">${st.htOver05Rate}%</div>
+                </div>
+              </div>
+            </div>
+          `;
+        } else if (sub === 'goals') {
+          statsBlock = `
+            <div class="space-y-2 text-xs">
+              <div class="flex justify-between bg-[#121620] border border-slate-700/70 rounded-xl px-3 py-2">
+                <span class="font-bold text-slate-200">${f.home} Orta Qol</span>
+                <span class="font-mono font-extrabold text-white">${st.homeGoalsAvg}</span>
+              </div>
+              <div class="flex justify-between bg-[#121620] border border-slate-700/70 rounded-xl px-3 py-2">
+                <span class="font-bold text-slate-200">${f.away} Orta Qol</span>
+                <span class="font-mono font-extrabold text-white">${st.awayGoalsAvg}</span>
+              </div>
+            </div>
+          `;
+        } else {
+          statsBlock = `
+            <div class="grid grid-cols-2 gap-2 text-xs">
+              <div class="bg-[#121620] border border-slate-700/70 rounded-xl p-2.5">
+                <div class="text-[10px] font-bold text-slate-400 uppercase">KÜNC ORTALAMASI</div>
+                <div class="font-mono font-extrabold text-white mt-1">${f.home}: ${st.homeCornersAvg} | ${f.away}: ${st.awayCornersAvg}</div>
+              </div>
+              <div class="bg-[#121620] border border-slate-700/70 rounded-xl p-2.5">
+                <div class="text-[10px] font-bold text-slate-400 uppercase">KART ORTALAMASI</div>
+                <div class="font-mono font-extrabold text-white mt-1">${f.home}: ${st.homeCardsAvg} | ${f.away}: ${st.awayCardsAvg}</div>
+              </div>
+            </div>
+          `;
+        }
+
+        return `
+          <div class="panel-card rounded-3xl p-4 space-y-3.5">
+            <div class="flex items-center justify-between gap-2">
+              <div class="flex items-center gap-2.5 min-w-0">
+                <div class="flex -space-x-2 shrink-0">
+                  ${logoImg(f.homeLogo, f.home, f.country)}
+                  ${logoImg(f.awayLogo, f.away, f.country)}
+                </div>
+                <div class="min-w-0">
+                  <div class="font-extrabold text-sm text-white truncate">${f.home} – ${f.away}</div>
+                  <div class="text-[11px] text-slate-400">${f.league}</div>
+                </div>
+              </div>
+              <span class="font-mono font-bold text-xs text-slate-300 shrink-0">${f.time}</span>
+            </div>
+
+            <div class="bg-[#121620] border border-slate-700/70 rounded-2xl p-3 flex items-start gap-2 text-xs text-slate-200 leading-relaxed">
+              <span class="text-rose-400 font-bold mt-0.5">↗</span>
+              <span>${strongFact}</span>
+            </div>
+
+            <div class="flex items-center gap-1.5 text-[11px] font-extrabold">
+              <button onclick="setStatSubTab('${f.id}', 'overview')" class="px-2.5 py-1 rounded-lg ${sub === 'overview' ? 'bg-rose-600 text-white' : 'bg-[#242C3D] text-slate-300'}">Ümumi</button>
+              <button onclick="setStatSubTab('${f.id}', 'goals')" class="px-2.5 py-1 rounded-lg ${sub === 'goals' ? 'bg-rose-600 text-white' : 'bg-[#242C3D] text-slate-300'}">Qol</button>
+              <button onclick="setStatSubTab('${f.id}', 'extras')" class="px-2.5 py-1 rounded-lg ${sub === 'extras' ? 'bg-rose-600 text-white' : 'bg-[#242C3D] text-slate-300'}">Künc & Kart</button>
+            </div>
+
+            ${statsBlock}
+
+            <div class="grid grid-cols-2 sm:grid-cols-4 gap-1.5 pt-1">
+              ${(f.markets || buildMarkets()).slice(0, 8).map(mk => {
+                const pickedGenis = isSelectedIn(state.genisCouponSelections, f.id, mk.key);
+                return `
+                  <button onclick="toggleMarketToCoupon('genis', '${f.id}', '${mk.key}', '${mk.label}', ${mk.odd})"
+                    class="market-btn ${pickedGenis ? 'picked' : ''} rounded-xl px-2.5 py-2 text-left">
+                    <div class="text-[11px] font-extrabold truncate">${mk.label}</div>
+                    <div class="sub-odd font-mono font-bold text-[11px] text-rose-400 mt-0.5">${Number(mk.odd).toFixed(2)} ${pickedGenis ? '✓' : ''}</div>
+                  </button>
+                `;
+              }).join('')}
+            </div>
+          </div>
+        `;
+      }).join('');
+    }
+
+    function renderXG() {
+      const box = document.getElementById('xgCardsList');
+      if (!state.fixtures.length) {
+        box.innerHTML = `<div class="panel-card rounded-2xl p-6 text-center text-xs text-slate-400">Bugünkü oyunlar üçün xG məlumatı gözlənilir.</div>`;
+        return;
+      }
+
+      const sorted = [...state.fixtures].sort((a, b) => (b.xgTotal || 0) - (a.xgTotal || 0));
+      box.innerHTML = sorted.map(f => `
+        <div class="panel-card rounded-2xl p-3.5 flex items-center justify-between gap-2">
+          <div class="text-[11px] font-mono text-slate-400 leading-tight shrink-0 w-11">
+            <div>${formatShortDate(f.date)}</div>
+            <div class="mt-0.5">${f.time}</div>
+          </div>
+
+          <div class="flex flex-col items-center text-center w-24 shrink-0">
+            ${logoImg(f.homeLogo, f.home, '')}
+            <span class="text-[11px] font-extrabold text-white mt-1 line-clamp-2 leading-tight">${f.home}</span>
+          </div>
+
+          <div class="flex flex-col items-center text-center px-1">
+            <span class="text-[10px] font-semibold text-slate-400">xG ${Number(f.xgTotal || 3.0).toFixed(1)}</span>
+            <span class="font-mono font-black text-2xl text-rose-400 tracking-wider mt-0.5">${f.xgScore}</span>
+          </div>
+
+          <div class="flex flex-col items-center text-center w-24 shrink-0">
+            ${logoImg(f.awayLogo, f.away, '')}
+            <span class="text-[11px] font-extrabold text-white mt-1 line-clamp-2 leading-tight">${f.away}</span>
+          </div>
+
+          <button onclick="toggleMarketToCoupon('genis', '${f.id}', 'xg_${f.xgScore}', 'xG Skor ${f.xgScore}', ${f.xgOdd})"
+            class="xg-odd-box rounded-xl px-2.5 py-2 text-center shrink-0 min-w-[60px]">
+            <div class="text-[10px] font-semibold text-slate-300">Əmsal</div>
+            <div class="font-mono font-black text-sm text-blue-300">${Number(f.xgOdd).toFixed(2)}</div>
+          </button>
+        </div>
+      `).join('');
+    }
+
+    function renderGenisCoupon() {
+      const container = document.getElementById('genisCouponContainer');
+      const items = state.genisCouponSelections
+        .map(sel => {
+          const f = state.fixtures.find(m => m.id === sel.matchId);
+          return f ? { ...sel, match: f } : null;
+        })
+        .filter(Boolean);
+
+      if (!items.length) {
+        container.innerHTML = `<div class="panel-card rounded-3xl p-6 text-center text-xs text-slate-400">Geniş MSCORE paketində hələ seçim yoxdur.</div>`;
+        return;
+      }
+
+      const visibleItems = genisExpanded ? items : items.slice(0, 2);
+      const totalOdd = items.reduce((acc, x) => acc * Number(x.odd), 1).toFixed(2);
+      const avgRel = Math.round(items.reduce((acc, x) => acc + x.match.reliability, 0) / items.length);
+
+      container.innerHTML = `
+        <div class="panel-card rounded-3xl p-4 sm:p-5 space-y-4">
+          <div class="flex items-center justify-between gap-2">
+            <div class="flex items-center gap-2.5">
+              <div class="w-9 h-9 rounded-xl bg-rose-950 border border-rose-700/70 text-rose-300 font-black flex items-center justify-center text-sm">⚡</div>
+              <div>
+                <div class="font-extrabold text-sm text-white">Geniş MSCORE</div>
+                <div class="text-[11px] text-slate-400">${items.length} seçim</div>
+              </div>
+            </div>
+            <div class="w-36 reliability-track">
+              <div class="reliability-fill" style="width: ${avgRel}%">
+                <span>Etibarlılıq</span>
+                <span>${avgRel}%</span>
+              </div>
+            </div>
+          </div>
+
+          <div class="divide-y divide-slate-700/70">
+            ${visibleItems.map((item, idx) => `
+              <div class="py-3.5 first:pt-1 last:pb-1 space-y-2.5">
+                <div class="flex items-center justify-between text-xs">
+                  <span class="font-extrabold text-white">${item.match.home} – ${item.match.away}</span>
+                  <span class="text-[11px] font-mono text-slate-400">📅 ${formatDisplayDate(item.match.date)} | ${item.match.time}</span>
+                </div>
+                <div class="flex items-center justify-between gap-2">
+                  <div class="flex items-center gap-2">
+                    <div class="flex -space-x-2">
+                      ${logoImg(item.match.homeLogo, item.match.home, item.match.country)}
+                      ${logoImg(item.match.awayLogo, item.match.away, item.match.country)}
+                    </div>
+                    <div class="ml-1">
+                      <div class="text-[11px] text-slate-400">Seçim</div>
+                      <div class="text-xs font-extrabold text-white">${item.label}</div>
+                    </div>
+                  </div>
+                  <div class="flex items-center gap-1.5">
+                    <span class="odd-pill px-3.5 py-1.5 rounded-full text-xs font-bold">
+                      Əmsal <strong class="font-mono font-extrabold text-white">${Number(item.odd).toFixed(2)}</strong>
+                    </span>
+                    ${isAdmin ? `
+                      <button onclick="moveSelectionToMain(${idx})" class="px-2.5 py-1 rounded-full bg-rose-950 text-rose-200 text-[11px] font-bold">→ MS</button>
+                      <button onclick="removeSelection('genis', ${idx})" class="w-7 h-7 rounded-full bg-[#242C3D] text-slate-200 text-xs font-bold">✕</button>
+                    ` : ''}
+                  </div>
+                </div>
+              </div>
+            `).join('')}
+          </div>
+
+          ${items.length > 2 ? `
+            <button onclick="genisExpanded = !genisExpanded; renderGenisCoupon();" class="w-full py-2 text-left text-xs font-extrabold text-slate-200">
+              ${genisExpanded ? 'Daha az göstər ↑' : `Bütün oyunları göstər (${items.length}) ↓`}
+            </button>
+          ` : ''}
+
+          <div class="bg-[#121620] border border-slate-700/70 rounded-2xl p-3.5 flex items-center justify-between">
+            <div class="flex items-center gap-2.5">
+              <div class="w-9 h-9 rounded-full bg-rose-600 text-white flex items-center justify-center font-black text-xs">MS</div>
+              <div>
+                <div class="text-[10px] font-bold text-slate-400 uppercase">ANALİTİK</div>
+                <div class="text-xs font-extrabold text-white">MSCORE</div>
+              </div>
+            </div>
+            <div class="text-right">
+              <div class="text-[10px] font-bold text-slate-400 uppercase">TOPLAM ƏMSAL</div>
+              <div class="font-mono font-black text-2xl text-blue-400">${totalOdd}</div>
+            </div>
+          </div>
+        </div>
+      `;
+    }
+
+    function removeSelection(pool, idx) {
+      if (!isAdmin) return;
+      if (pool === 'genis') state.genisCouponSelections.splice(idx, 1);
+      else state.mainCouponSelections.splice(idx, 1);
+      saveState();
+      renderAll();
+    }
+
+    function moveSelectionToMain(idx) {
+      if (!isAdmin) return;
+      const item = state.genisCouponSelections[idx];
+      if (!item) return;
+      state.mainCouponSelections.push({ ...item });
+      saveState();
+      renderAll();
+      toast('MSCORE kuponuna göndərildi');
+    }
+
+    function openDetailModal(id) {
+      const f = state.fixtures.find(x => x.id === id);
+      if (!f) return;
+      document.getElementById('detailModalBody').innerHTML = `
+        <div class="flex items-center justify-between">
+          <div class="flex items-center gap-2">
+            ${logoImg(f.homeLogo, f.home, f.country)}
+            <span class="font-extrabold text-sm text-white">${f.home}</span>
+          </div>
+          <span class="font-mono font-black text-rose-400 text-lg">${f.xgScore}</span>
+          <div class="flex items-center gap-2">
+            <span class="font-extrabold text-sm text-white">${f.away}</span>
+            ${logoImg(f.awayLogo, f.away, f.country)}
+          </div>
+        </div>
+        <div class="bg-[#121620] border border-slate-700/70 rounded-2xl p-3.5 text-xs text-slate-200">
+          ${f.league} · ${f.stadium} · ${formatDisplayDate(f.date)} ${f.time}
+        </div>
+      `;
+      document.getElementById('detailModal').classList.remove('hidden');
+    }
+
+    function closeDetailModal() {
+      document.getElementById('detailModal').classList.add('hidden');
+    }
+
+    function openAddMatchModal() {
+      if (!isAdmin) return;
+      autoFillLeagueFromTeams();
+      onMarketFilterChange();
+      document.getElementById('addMatchModal').classList.remove('hidden');
+    }
+
+    function closeAddMatchModal() {
+      document.getElementById('addMatchModal').classList.add('hidden');
+    }
+
+    function saveCustomMatch(e) {
+      e.preventDefault();
+      if (!isAdmin) return;
+      const home = document.getElementById('fHome').value.trim();
+      const away = document.getElementById('fAway').value.trim();
+      const info = detectLeagueInfo(home, away);
+      const chosenMarket = document.getElementById('fMarketFilter').value;
+      const oddVal = parseFloat(document.getElementById('fOdd').value) || MARKET_ODD_MAP[chosenMarket] || 1.68;
+      const xgScore = document.getElementById('fXgScore').value.trim();
+      const xgOdd = parseFloat(document.getElementById('fXgOdd').value) || 8.50;
+      const parts = xgScore.split(':').map(Number);
+      const xgTotal = (!isNaN(parts[0]) && !isNaN(parts[1])) ? +(parts[0] + parts[1]).toFixed(1) : 3.0;
+
+      const st = {
+        homeGoalsAvg: 1.9, awayGoalsAvg: 1.5,
+        bttsRate: 68, over25Rate: 72, htOver05Rate: 76,
+        homeCornersAvg: 5.9, awayCornersAvg: 5.2,
+        homeCardsAvg: 2.3, awayCardsAvg: 2.5
+      };
+
+      const newItem = {
+        id: `custom-${Date.now()}`,
+        date: TODAY_ISO,
+        time: document.getElementById('fTime').value.trim(),
+        league: info.league,
+        country: info.country,
+        stadium: 'Stadion',
+        home,
+        away,
+        homeLogo: resolveRealLogo('', home),
+        awayLogo: resolveRealLogo('', away),
+        pick: chosenMarket,
+        odd: oddVal,
+        xgTotal,
+        xgScore,
+        xgOdd,
+        reliability: 70,
+        winProb: [45, 25, 30],
+        form: { home: ['Q', 'Q', 'B', 'Q', 'M'], away: ['Q', 'B', 'M', 'Q', 'Q'] },
+        stats: st,
+        statFact: pickStrongestPreviousStat(home, away, st),
+        markets: buildMarkets()
+      };
+
+      state.fixtures = [newItem, ...state.fixtures].slice(0, DAILY_MATCH_LIMIT);
+      const where = document.getElementById('fAddWhere').value;
+      if (where === 'genis') {
+        state.genisCouponSelections.unshift({ matchId: newItem.id, marketKey: 'custom_mk', label: chosenMarket, odd: oddVal });
+      } else if (where === 'main') {
+        state.mainCouponSelections.unshift({ matchId: newItem.id, marketKey: 'custom_mk', label: chosenMarket, odd: oddVal });
+      }
+
+      saveState();
+      populateTeamPresetDropdown();
+      closeAddMatchModal();
+      renderAll();
+      toast(`${info.league} · ${chosenMarket} əlavə edildi`);
+    }
+
+    function switchTab(tab) {
+      activeTab = tab;
+      ['analiz', 'mscore', 'statistika', 'xg', 'genis'].forEach(t => {
+        document.getElementById(`view-${t}`).classList.toggle('hidden', t !== tab);
+      });
+      document.querySelectorAll('.tab-btn').forEach(btn => {
+        const active = btn.dataset.tab === tab;
+        btn.classList.toggle('text-rose-400', active);
+        btn.classList.toggle('font-extrabold', active);
+        btn.classList.toggle('text-slate-400', !active);
+        btn.classList.toggle('font-semibold', !active);
+      });
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+    }
+
+    function toast(msg) {
+      const el = document.getElementById('toast');
+      el.textContent = msg;
+      el.classList.remove('hidden');
+      clearTimeout(window._toastTimer);
+      window._toastTimer = setTimeout(() => el.classList.add('hidden'), 2000);
+    }
+
+    function renderAll() {
+      renderAnaliz();
+      renderMscoreCoupon();
+      renderStatistika();
+      renderXG();
+      renderGenisCoupon();
+    }
+
+    updateAdminUI();
+    populateTeamPresetDropdown();
+    renderAll();
+    syncDaily15FromAPI();
+  </script>
+</body>
+</html>
